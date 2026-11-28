@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// `--snapshot <out.png>`: renders the pill in several states over a sample background, for comparing with the
-/// reference screenshots without running the HUD.
+/// `--snapshot <out.png>`: renders the pill in several states over a sample background, for checking proportions and
+/// labels without running the HUD. Liquid Glass doesn't render offscreen, so the track here is a blurred image plus
+/// the Contrast overlay: an approximation. Check the real look with `screencapture` of the live pill.
 @MainActor
 enum SnapshotRenderer {
     private static let canvas = CGSize(width: 360, height: 100)

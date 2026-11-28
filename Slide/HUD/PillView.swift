@@ -25,16 +25,19 @@ struct PillStyle: Equatable {
     /// 1...5
     var contrast = PrefDefault.contrast
     var size = PrefDefault.size
+    /// The glass reacts to presses, as native controls do; only useful while Click & drag is on.
+    var interactive = false
 
-    /// Darkening laid over the blur: 0.15 at contrast 1, 0.55 at 5.
+    /// Darkening laid over the glass: 0.15 at contrast 1, 0.55 at 5. Plain glass washes out over light wallpapers,
+    /// and tinting the glass black makes it lighter, not darker, so the darkening is a layer above it.
     var overlayOpacity: Double { 0.15 + 0.1 * Double(min(5, max(1, contrast)) - 1) }
 }
 
 enum PillBackdrop {
-    /// The live blur of whatever is behind the panel.
+    /// Liquid Glass over whatever is behind the panel.
     case live
-    /// Snapshot mode: live materials don't render offscreen, so a supplied image (the area behind the pill, centred
-    /// on the pill) is blurred instead.
+    /// Snapshot mode: live glass doesn't render offscreen, so a supplied image (the area behind the pill, centred
+    /// on the pill) is blurred instead. An approximation of the glass, good for proportions and labels only.
     case image(Image, canvas: CGSize)
 }
 
@@ -44,34 +47,31 @@ struct PillView: View {
     var style: PillStyle
     var backdrop: PillBackdrop = .live
 
-    private var fill: Color { Color(red: 0xEC / 255, green: 0xEA / 255, blue: 0xE7 / 255) }
-
     var body: some View {
         let full = PillMetrics.height * style.size
         let width = PillMetrics.width * style.size
         let height = (state.minimized ? PillMetrics.slimHeight : PillMetrics.height) * style.size
-        let radius = state.minimized ? height / 2 : 0.3 * height
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let shape = Capsule(style: .continuous)
         let level = state.displayLevel
         let symbol = PillIcon.symbol(kind: state.kind, level: level, muted: state.muted, headphones: state.headphones)
 
         ZStack(alignment: .leading) {
             backdropView(width: width, height: height)
 
-            // Icon and number over the empty track: translucent white, only to the right of the fill's edge.
+            // Icon and number over the empty track: white, only to the right of the fill's edge.
             labels(symbol: symbol, full: full, width: width, height: height)
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.white.opacity(0.8))
                 .mask {
                     Rectangle()
                         .frame(width: max(0, (1 - level) * width), height: height)
                         .frame(width: width, height: height, alignment: .trailing)
                 }
 
-            // The fill, with the labels cut out of it so the backdrop shows through them.
+            // The fill, with the labels cut out of it so the glass shows through them.
             ZStack(alignment: .leading) {
                 Color.clear.frame(width: width, height: height)
-                Rectangle().fill(fill).frame(width: level * width, height: height)
-                // Partly cut out: the backdrop tints the white, so the labels read as a lighter wallpaper colour.
+                Rectangle().fill(.white.opacity(0.95)).frame(width: level * width, height: height)
+                // Partly cut out: the glass tints the white, so the labels read as a vibrant grey.
                 labels(symbol: symbol, full: full, width: width, height: height)
                     .foregroundStyle(.black.opacity(0.6))
                     .blendMode(.destinationOut)
@@ -81,23 +81,37 @@ struct PillView: View {
         .frame(width: width, height: height)
         .clipShape(shape)
         .overlay {
-            if style.bordered { shape.strokeBorder(.white.opacity(0.35), lineWidth: 1) }
+            // The glass has its own rim, but it vanishes over dark wallpapers; Bordered adds a light edge. It has to
+            // be part of the glass's content: inside a GlassEffectContainer, overlays outside the glass are hidden.
+            if style.bordered { shape.strokeBorder(.white.opacity(0.3), lineWidth: 1) }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.78), value: state)
+        // Behind everything above; nothing that flattens (blur, compositingGroup, drawingGroup) may wrap this.
+        .modifier(PillGlass(enabled: isLive, interactive: style.interactive))
+        // Inner modifier wins when both change: slimming down springs, everything else glides.
+        .animation(.spring(duration: 0.4, bounce: 0.15), value: state.minimized)
+        .animation(.smooth(duration: 0.28), value: state)
+    }
+
+    private var isLive: Bool {
+        if case .live = backdrop { return true }
+        return false
     }
 
     /// Icon at the left, optional number at the right. Sized from the full height so they don't squash while the
     /// pill slims down; they fade out instead.
     private func labels(symbol: String, full: CGFloat, width: CGFloat, height: CGFloat) -> some View {
-        ZStack(alignment: .leading) {
+        let value = Int((state.displayLevel * 100).rounded())
+        return ZStack(alignment: .leading) {
             Image(systemName: symbol)
                 .font(.system(size: full * 0.4, weight: .medium))
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: full * 0.6)
                 .padding(.leading, full * 0.3)
             if style.showValue {
-                Text("\(Int((state.displayLevel * 100).rounded()))")
+                Text("\(value)")
                     .font(.system(size: full * 0.4, weight: .semibold, design: .rounded))
                     .monospacedDigit()
+                    // No .numericText content transition: here it leaks about 1 MB per change (see tasks/lessons.md).
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, full * 0.4)
             }
@@ -110,9 +124,8 @@ struct PillView: View {
     private func backdropView(width: CGFloat, height: CGFloat) -> some View {
         switch backdrop {
         case .live:
-            VisualEffectBlur()
+            Color.black.opacity(style.overlayOpacity)
                 .frame(width: width, height: height)
-                .overlay(Color.black.opacity(style.overlayOpacity))
         case let .image(image, canvas):
             image.resizable()
                 .frame(width: canvas.width, height: canvas.height)
@@ -123,21 +136,22 @@ struct PillView: View {
     }
 }
 
-/// `NSVisualEffectView` as the pill's blur; SwiftUI materials don't blur behind a borderless panel reliably.
-struct VisualEffectBlur: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .hudWindow
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
+/// Liquid Glass behind the pill, live mode only.
+private struct PillGlass: ViewModifier {
+    var enabled: Bool
+    var interactive: Bool
 
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+    func body(content: Content) -> some View {
+        if enabled {
+            content.glassEffect(.regular.interactive(interactive), in: Capsule(style: .continuous))
+        } else {
+            content
+        }
+    }
 }
 
-/// The pill as shown in the panel: reads the settings, animates in and out, and handles the drag and the
-/// rubber-band stretch.
+/// The pill as shown in the panel: reads the settings, materializes in and out, and handles the drag and the
+/// rubber-band squash.
 struct LivePillView: View {
     var model: HUDModel
 
@@ -150,27 +164,33 @@ struct LivePillView: View {
     @State private var stretch: CGFloat = 1
 
     private var style: PillStyle {
-        PillStyle(showValue: showValue, bordered: bordered, contrast: contrast, size: size)
+        PillStyle(showValue: showValue, bordered: bordered, contrast: contrast, size: size, interactive: clickDrag)
     }
 
     var body: some View {
         let width = PillMetrics.width * size
-        PillView(state: model.pill, style: style)
-            .gesture(drag(width: width), isEnabled: clickDrag)
-            // Pressing past an end stretches the pill a little towards that end, then springs back.
-            .scaleEffect(x: stretch, anchor: model.bandDirection == .up ? .leading : .trailing)
-            .scaleEffect(model.isShown ? 1 : 0.94)
-            .opacity(model.isShown ? 1 : 0)
-            .animation(.spring(response: 0.35, dampingFraction: 0.75), value: model.isShown)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .padding(HUDPanel.padding)
-            .onChange(of: model.bandPulse) {
-                withAnimation(.spring(response: 0.12, dampingFraction: 0.6)) { stretch = 1.03 }
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(120))
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { stretch = 1 }
-                }
+        GlassEffectContainer {
+            if model.isShown {
+                PillView(state: model.pill, style: style)
+                    .gesture(drag(width: width), isEnabled: clickDrag)
+                    // Pressing past an end stretches the pill towards that end and thins it a little, like a
+                    // liquid, then springs back.
+                    .scaleEffect(x: stretch, y: 2 - stretch, anchor: model.bandDirection == .up ? .leading : .trailing)
+                    .glassEffectTransition(.materialize)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
             }
+        }
+        // Pops in like iOS glass, glides out. HUDController.fadeDuration covers the hide.
+        .animation(model.isShown ? .spring(duration: 0.42, bounce: 0.22) : .smooth(duration: 0.25), value: model.isShown)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .padding(HUDPanel.padding)
+        .onChange(of: model.bandPulse) {
+            withAnimation(.spring(duration: 0.12, bounce: 0.4)) { stretch = 1.04 }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(120))
+                withAnimation(.spring(duration: 0.35, bounce: 0.45)) { stretch = 1 }
+            }
+        }
     }
 
     private func drag(width: CGFloat) -> some Gesture {

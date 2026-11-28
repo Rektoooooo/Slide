@@ -5,3 +5,20 @@ Patterns to avoid repeating, added after corrections and failures.
 ## Tear views down while hidden (from Airflow, 2026-11-27)
 A hidden window's SwiftUI/SceneKit content keeps rendering. Airflow reached 4.9 GB and 25 % CPU that way.
 **Rule:** the HUD's hosting view exists only while the pill is on screen.
+
+## Liquid Glass in a panel (2026-11-28)
+- **Contrast.** Plain `Glass.regular` washes out over light wallpapers. `.tint(.black)` makes the glass *lighter*.
+  **Rule:** darken with a black layer drawn above the glass, inside its clip.
+- **Overlays.** Inside a `GlassEffectContainer`, overlays placed outside the `.glassEffect` view are hidden.
+  **Rule:** anything that must show (the border) goes into the glass's own content.
+- **Flattening.** No `.blur`, `.compositingGroup` or `.drawingGroup` on an ancestor of the glass. A compositing group
+  on a child (the fill's cut-out) is fine.
+- **Verification.** `--snapshot` / `ImageRenderer` can't render glass. **Rule:** check the look with `screencapture` of
+  the live pill, triggered with `osascript -e 'set volume output volume N'`.
+
+## Measure memory under rapid changes, not just idle (2026-11-28)
+`.contentTransition(.numericText)` on the pill's number leaked about 1.3 MB per change, and the memory stayed
+after the hosting view was torn down. A single show-and-hide looked fine; holding a key would not have.
+**Rule:** after any change to the pill's views, fire 30 quick `osascript` volume changes and check that
+`footprint -p` stays flat. Compare against a `git archive main` build. To find the culprit, bisect with copies of
+the tree.

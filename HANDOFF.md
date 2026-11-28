@@ -14,22 +14,32 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
   - 12 unit tests pass.
   - `--snapshot` renders the pill states.
   - Installed once on the old Mac, signed with Developer ID.
-- **Never tested with real keys.** The old Mac's screen is broken, so Accessibility was never granted. The event tap,
-  the CoreAudio listeners and DisplayServices brightness have never run for real. That is the next step.
+  - On the new Mac (macOS 27.2.1, Xcode 27.2), every key works (confirmed by the user).
+- The new Mac has no Developer ID certificate yet. Until it does, `Scripts/install.sh` fails. Build Release with
+  `CODE_SIGN_IDENTITY="Apple Development"` and copy the app to /Applications by hand.
+- **Liquid Glass redesign** on branch `design/liquid-glass`. The user still has to check that it feels smooth.
 - Plan: `tasks/PLAN.md` (components and verification) and `tasks/todo.md` (checklist).
 
-## The target design
-Match the reference screenshots 1:1. They're third-party images, so they stay out of git; send them to Claude again
-in the new session.
-- A rounded pill (continuous corners, radius about 0.3 × height), centred at the bottom of the screen just above the
-  Dock. Default size 200×39 pt, with a Size setting.
-- Left side: the level fill, a warm off-white (#ECEAE7). The icon sits at its left edge: speaker with waves, slashed
-  speaker when muted, headphones, or sun. The icon is partly cut out of the fill, so it takes on a lighter version of
-  the wallpaper colour.
-- Right side: the empty track, which is the blurred wallpaper darkened by Contrast (1–5).
-- Optional number ("43") right-aligned in the track, rounded semibold, white at about 55% opacity.
-- Thin white outline at 35% opacity (Bordered).
-- Extras: Minimize after N changes (shrinks to an 8 pt slim bar) and Click & drag on the pill.
+## The target design (Liquid Glass, replaces the 1:1 reference match)
+- **Shape and position.** A capsule centred at the bottom of the screen, just above the Dock. Default size
+  200×39 pt, with a Size setting.
+- **Track.** Live Liquid Glass (`Glass.regular`) with a black layer above it set by Contrast (1–5, opacity 0.15–0.55).
+  Plain glass washes out over light wallpapers.
+- **Fill.** White at 95%. The icon sits at its left edge: speaker with waves, slashed speaker when muted, headphones,
+  or sun. The icon is partly cut out of the fill, so the glass tints it.
+- **Number.** Optional ("43"), right-aligned, rounded semibold, white at 80%.
+- **Bordered.** A white edge at 30%, 1 pt, drawn *inside* the glass content.
+- **Interactive glass** while Click & drag is on.
+- **Motion.**
+  - The level glides (`.smooth`).
+  - Icon changes use the symbol replace effect.
+  - The pill materializes in with a spring and glides out.
+  - Pressing past an end gives a liquid squash.
+  - Minimize springs the pill down to an 8 pt slim bar.
+- **Gotchas.** See `tasks/lessons.md`:
+  - glass in a container hides outside overlays;
+  - `.numericText` leaks;
+  - `--snapshot` can't render glass.
 
 ## Setting up the new Mac
 1. `brew install xcodegen`, and use Xcode 26 or newer. The project targets macOS 26.
@@ -55,9 +65,12 @@ in the new session.
 - [ ] Brightness keys change the built-in screen and show the sun pill.
 - [ ] The Control Center volume slider also shows the pill.
 - [ ] Settings: show value, bordered, contrast, size, minimize after N, click & drag, launch at login, Pause.
-- [ ] The look on screen matches the reference. Compare with `Slide --snapshot out.png` too.
+- [x] The live glass pill reads well over white, colourful and dark backgrounds (`screencapture` of the live pill;
+      `--snapshot` is only an approximation).
+- [ ] The motion feels smooth: appear, level glide, hide, rubber band, and minimize.
 - [ ] Idle cost after 5 min hidden: `top -pid $(pgrep -x Slide)` shows 0% CPU and memory stays flat. The hosting view
       is removed while the pill is hidden; see `tasks/lessons.md`.
+- [x] Memory stays flat after 30 quick volume changes (`footprint -p`). It was 23 MB on 2026-11-28.
 
 ## Known open points
 - The minimize threshold slims the pill on change N+1. Change `Level.swift` to `>=` if it should happen on change N.

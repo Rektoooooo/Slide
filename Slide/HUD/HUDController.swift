@@ -78,7 +78,8 @@ final class HUDController {
     private var teardownTask: Task<Void, Never>?
 
     private static let idleDelay: Duration = .milliseconds(1500)
-    private static let fadeDuration: Duration = .milliseconds(350)
+    /// A little longer than LivePillView's hide animation, so the teardown never cuts it off.
+    private static let fadeDuration: Duration = .milliseconds(300)
     private static let bottomMargin: CGFloat = 24
 
     init() {

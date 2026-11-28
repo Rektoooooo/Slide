@@ -1,5 +1,8 @@
 # Slide: a volume & brightness HUD replacement
 
+> 2026-11-28: the look described below (blur + 0.3 radius, matched to the references) has been replaced by Liquid
+> Glass. The current spec is in HANDOFF.md under "The target design".
+
 ## Context
 MediaMate (which replaced the macOS volume/brightness pop-ups) crashes at launch on macOS 27.2 (missing private SwiftUI symbol, open upstream issues #133/#137/#138/#141, no fix). We build our own menu bar app, **Slide**, from scratch: it intercepts the volume/brightness/mute keys, changes the level itself, suppresses the system pop-up, and shows its own pill HUD matching the user's reference screenshots (iOS-style pill) 1:1. Own code only, SF Symbols for icons, nothing taken from MediaMate's binary.
 
