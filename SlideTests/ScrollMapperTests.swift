@@ -22,8 +22,8 @@ struct ScrollMapperTests {
     }
 
     @Test func trackpadIsContinuous() {
-        #expect(abs(ScrollMapper.levelDelta(travel: 1, precise: true, fine: false) - 0.004) < 1e-9)
-        #expect(ScrollMapper.levelDelta(travel: 250, precise: true, fine: false) >= 1)
+        #expect(abs(ScrollMapper.levelDelta(travel: 1, precise: true, fine: false) - 0.0025) < 1e-9)
+        #expect(ScrollMapper.levelDelta(travel: 400, precise: true, fine: false) >= 1)
     }
 
     @Test func wheelMovesOneStepPerNotch() {

@@ -2,9 +2,9 @@
 /// quieter. A trackpad changes the volume continuously with finger travel; a notched mouse wheel moves one volume step
 /// (1/16) per notch.
 enum ScrollMapper {
-    /// Volume per point of trackpad travel: 0 to 100 % in about 250 pt, a long swipe or two short ones. Tuned by hand
-    /// on 2026-11-28 (0.006 felt a little too sensitive).
-    static let levelPerPoint = 0.004
+    /// Volume per point of trackpad travel: 0 to 100 % in about 400 pt, two or three swipes. Tuned by hand on
+    /// 2026-11-28 (0.006, then 0.004, still felt too sensitive).
+    static let levelPerPoint = 0.0025
     static let wheelNotch = 1.0 / 16
 
     /// Travel up (positive) or down, and right (positive) or left, by macOS's own convention: deltas arrive in the

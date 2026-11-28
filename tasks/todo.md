@@ -107,6 +107,6 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 - [x] Icon bounce on key presses (throttled to 0.25 s), pill and island; not on scroll or drag
 - [x] Trackpad haptic at 0 % / 100 % (scroll, drag), once per gesture; Haptic feedback switch in General
 - [x] Scroll on the menu bar icon: reaches Slide only through the global monitor on macOS 27; swipe right/up = louder,
-      continuous (0.004 per point, tuned with the user), axis locked per gesture, snappy level; switch in General
+      continuous (0.0025 per point, tuned with the user), axis locked per gesture, snappy level; switch in General
 - [x] 52 tests; memory flat (25 MB), 0 % idle CPU
 - [ ] Untested: natural scrolling on, a mouse wheel
