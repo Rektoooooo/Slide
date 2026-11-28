@@ -128,7 +128,11 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 - [x] Launch at login only from /Applications; Show Welcome in General; `--onboarding <step>` testing aid
 - [x] 64 tests; captures of every step (bottom position; external display, so no island this time)
 - [ ] User: the real flow, granting Accessibility to the Developer ID build
-- [ ] DMG drag-to-Applications window
-- [ ] README, LICENSE (MIT), version 1.0.0
-- [ ] History rewrite (address, device name, email), force-push while private
-- [ ] Notarized DMG, go public, GitHub release v1.0.0
+- [x] DMG drag-to-Applications window (indigo art, glass arrow, labels 4.6:1 in light and dark, disk icon)
+- [x] README with screenshots, LICENSE (MIT), version 1.0.0
+- [x] History rewritten (address, device name, email -> noreply); GitHub kept serving the old SHAs after the
+      force-push, so the old repo is now private `Slide-archive` and `Slide` is a fresh repo; local backup
+      ~/Developer/Slide-history-backup.bundle
+- [x] Notarized and stapled DMG (Gatekeeper accepts a quarantined copy); repo public; release v1.0.0 at fad9ca3
+- [ ] User: download the DMG in a browser and open it (the only real Gatekeeper test)
+- [ ] README screenshots at 2x and the island, on the built-in screen

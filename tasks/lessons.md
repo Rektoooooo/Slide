@@ -106,3 +106,18 @@ after the hosting view was torn down. A single show-and-hide looked fine; holdin
 **Rule:** after any change to the pill's views, fire 30 quick `osascript` volume changes and check that
 `footprint -p` stays flat. Compare against a `git archive main` build. To find the culprit, bisect with copies of
 the tree.
+
+## A force-push doesn't take commits off GitHub (2026-11-28)
+After rewriting the history and force-pushing, `gh api repos/<repo>/commits/<old sha>` still returned the old
+commits, and the repo's activity feed lists those SHAs. Making that repo public would have published them.
+**Rule:** before publishing a rewritten private repo, query an old SHA. If it's served, rename the old repo (kept
+private) and push the rewritten history to a fresh repo, then check again.
+
+## macOS `grep -Z` is not `--null` (2026-11-28)
+BSD grep's `-Z` means decompress, so a `grep -rlZ | xargs -0` filter fails. Use `--null`, or a
+`while IFS= read -r f` loop.
+
+## A new signature leaves stale Accessibility entries (2026-11-28)
+Moving from Apple Development to Developer ID signing left eight old Slide entries in Privacy & Security; the
+switch looked on, but the new build wasn't trusted. `tccutil reset Accessibility dev.sebkucera.Slide` (with the
+user's OK) clears them, and the next grant sticks. Builds with the same Developer ID keep it.
