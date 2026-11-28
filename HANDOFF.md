@@ -65,6 +65,10 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - [ ] Brightness keys change the built-in screen and show the sun pill.
 - [ ] The Control Center volume slider also shows the pill.
 - [ ] Settings: show value, bordered, contrast, size, minimize after N, click & drag, launch at login, Pause.
+- [x] Settings window: launching Slide again opens it. Both tabs size to their content, presets and the preview
+      follow setting changes, and a Custom card appears for other combinations (checked with captures).
+- [ ] Settings by hand: clicking presets, dragging the preview pill, Show on Screen, the Glass picker, switching
+      tabs, and memory dropping back after the window closes.
 - [x] The live glass pill reads well over white, colourful and dark backgrounds (`screencapture` of the live pill;
       `--snapshot` is only an approximation).
 - [ ] The motion feels smooth: appear, level glide, hide, rubber band, and minimize.
@@ -82,7 +86,7 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 ## Map of the code
 | File | Role |
 |---|---|
-| `Slide/App/SlideApp.swift` | `@main`, `--snapshot`, MenuBarExtra, Settings scene |
+| `Slide/App/SlideApp.swift` | `@main`, `--snapshot`, MenuBarExtra; relaunching opens Settings |
 | `Slide/App/SlideController.swift` | Keys → controllers → HUD, plus the pass-through rules |
 | `Slide/Keys/MediaKeyTap.swift` | CGEventTap on NSSystemDefined, Accessibility monitor |
 | `Slide/Audio/VolumeController.swift` | CoreAudio volume, mute, headphones, change listeners |
@@ -90,5 +94,10 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/HUD/HUDController.swift` | Non-activating panel; the hosting view exists only while the pill shows |
 | `Slide/HUD/PillView.swift` | The pill design and its animations |
 | `Slide/Model/Level.swift` | Pure logic (steps, clamping, rubber band, minimize, key decoding) |
-| `Slide/Settings/SettingsView.swift` | Settings form |
-| `SlideTests/LevelTests.swift` | Swift Testing suite |
+| `Slide/Model/PillPreset.swift` | Style presets (Frosted, Smoked, Midnight, Clear, Minimal) and matching |
+| `Slide/Model/Preferences.swift` | Setting keys and defaults, including Glass (Regular / Clear) |
+| `Slide/Settings/SettingsWindowController.swift` | AppKit window with toolbar tabs; its content exists only while open |
+| `Slide/Settings/AppearanceSettings.swift` | Live preview, preset cards, Customize |
+| `Slide/Settings/PreviewStage.swift` | Preview backgrounds; reads the bottom-centre crop of the wallpaper |
+| `Slide/Settings/GeneralSettings.swift` | Startup, keys, pill behaviour, Accessibility |
+| `SlideTests/LevelTests.swift`, `SlideTests/PresetTests.swift` | Swift Testing suites |

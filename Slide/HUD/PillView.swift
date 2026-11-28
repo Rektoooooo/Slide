@@ -25,6 +25,7 @@ struct PillStyle: Equatable {
     /// 1...5
     var contrast = PrefDefault.contrast
     var size = PrefDefault.size
+    var glass = PrefDefault.glass
     /// The glass reacts to presses, as native controls do; only useful while Click & drag is on.
     var interactive = false
 
@@ -86,7 +87,7 @@ struct PillView: View {
             if style.bordered { shape.strokeBorder(.white.opacity(0.3), lineWidth: 1) }
         }
         // Behind everything above; nothing that flattens (blur, compositingGroup, drawingGroup) may wrap this.
-        .modifier(PillGlass(enabled: isLive, interactive: style.interactive))
+        .modifier(PillGlass(enabled: isLive, style: style.glass, interactive: style.interactive))
         // Inner modifier wins when both change: slimming down springs, everything else glides.
         .animation(.spring(duration: 0.4, bounce: 0.15), value: state.minimized)
         .animation(.smooth(duration: 0.28), value: state)
@@ -139,11 +140,13 @@ struct PillView: View {
 /// Liquid Glass behind the pill, live mode only.
 private struct PillGlass: ViewModifier {
     var enabled: Bool
+    var style: GlassStyle
     var interactive: Bool
 
     func body(content: Content) -> some View {
         if enabled {
-            content.glassEffect(.regular.interactive(interactive), in: Capsule(style: .continuous))
+            let glass: Glass = style == .clear ? .clear : .regular
+            content.glassEffect(glass.interactive(interactive), in: Capsule(style: .continuous))
         } else {
             content
         }
@@ -160,11 +163,12 @@ struct LivePillView: View {
     @AppStorage(PrefKey.contrast) private var contrast = PrefDefault.contrast
     @AppStorage(PrefKey.size) private var size = PrefDefault.size
     @AppStorage(PrefKey.clickDrag) private var clickDrag = PrefDefault.clickDrag
+    @AppStorage(PrefKey.glass) private var glass = PrefDefault.glass
 
     @State private var stretch: CGFloat = 1
 
     private var style: PillStyle {
-        PillStyle(showValue: showValue, bordered: bordered, contrast: contrast, size: size, interactive: clickDrag)
+        PillStyle(showValue: showValue, bordered: bordered, contrast: contrast, size: size, glass: glass, interactive: clickDrag)
     }
 
     var body: some View {

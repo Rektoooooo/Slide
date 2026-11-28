@@ -16,6 +16,16 @@ A hidden window's SwiftUI/SceneKit content keeps rendering. Airflow reached 4.9 
 - **Verification.** `--snapshot` / `ImageRenderer` can't render glass. **Rule:** check the look with `screencapture` of
   the live pill, triggered with `osascript -e 'set volume output volume N'`.
 
+## Backgrounds as overlays (2026-11-28)
+An `.aspectRatio(contentMode: .fill)` image inside a grid cell widens the cell past its column. The preset cards
+overlapped and spilled outside their section that way.
+**Rule:** give the cell its size with `Color.clear.frame(...)`, add the image with `.overlay`, then clip.
+
+## Restoring settings after a scripted test (2026-11-28)
+`defaults import` merges keys; it does not replace the domain. Keys written during the test survive it.
+**Rule:** `defaults export` first. Afterwards, `defaults delete` every key the test wrote that the backup doesn't
+have, then check with `defaults read`.
+
 ## Measure memory under rapid changes, not just idle (2026-11-28)
 `.contentTransition(.numericText)` on the pill's number leaked about 1.3 MB per change, and the memory stayed
 after the hosting view was torn down. A single show-and-hide looked fine; holding a key would not have.

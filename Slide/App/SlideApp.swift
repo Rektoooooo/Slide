@@ -16,6 +16,8 @@ enum SlideEntry {
 }
 
 struct SlideApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     init() {
         SlideController.shared.start()
     }
@@ -25,25 +27,24 @@ struct SlideApp: App {
             MenuContent()
         }
         .menuBarExtraStyle(.menu)
+    }
+}
 
-        Settings {
-            SettingsView()
-        }
-        .windowResizability(.contentSize)
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Launching Slide again while it runs (Spotlight, Finder) opens Settings: there's no Dock icon to click.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        SettingsWindowController.shared.show()
+        return false
     }
 }
 
 private struct MenuContent: View {
-    @Environment(\.openSettings) private var openSettings
     @AppStorage(PrefKey.paused) private var paused = PrefDefault.paused
 
     var body: some View {
-        // An accessory app has to activate itself or the Settings window opens behind other apps.
-        Button("Settings…") {
-            NSApp.activate()
-            openSettings()
-        }
-        .keyboardShortcut(",")
+        Button("Settings…") { SettingsWindowController.shared.show() }
+            .keyboardShortcut(",")
         Toggle("Pause Slide", isOn: $paused)
         Divider()
         Button("Quit Slide") { NSApp.terminate(nil) }

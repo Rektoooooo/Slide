@@ -31,6 +31,12 @@ final class SlideController {
         }
     }
 
+    /// Shows the pill at the current volume, for trying a look from Settings. Doesn't count towards Minimize.
+    func showOnScreen() {
+        guard let state = volume.readState() else { return }
+        hud.present(kind: .volume, level: state.level, muted: state.muted, headphones: state.headphones, countsAsChange: false)
+    }
+
     /// Returns true when the key was handled (and should be swallowed).
     private func handle(_ event: MediaKeyEvent, flags: CGEventFlags) -> Bool {
         if Prefs.paused { return false }

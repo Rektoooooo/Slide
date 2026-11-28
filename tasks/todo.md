@@ -23,6 +23,20 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 - [x] Memory: flat under rapid changes (number roll removed, it leaked); 0 % CPU idle
 - [ ] User: smoothness of appear / level / hide / rubber band, brightness keys, headphones, click & drag
 
+## Settings redesign (branch design/liquid-glass)
+
+- [x] Glass setting (Regular / Clear); Clear captured over white / colourful / dark at contrast 1–3
+- [x] Presets (Frosted, Smoked, Midnight, Clear, Minimal) with matching and apply; 5 tests on a throwaway suite
+- [x] AppKit settings window with toolbar tabs; relaunching Slide opens it; remembers the tab
+- [x] Appearance: live glass preview over the wallpaper crop / light / dark; preview kind; drag; Show on Screen
+- [x] Preset cards with a Custom card; Customize section; General tab with explanations and Accessibility status
+- [x] Captured both tabs and preset switching; memory flat under rapid changes with the window open (52 MB)
+- [x] Light / Dark preview backgrounds captured, and the choice is remembered (`previewBackdrop`). The cards differ
+      most on Light, and only subtly on a dark wallpaper.
+- [x] Close and reopen: a prototype of the same window pattern, closed with `performClose` 4 times, deinits the
+      tabs and the view state, cancels tasks, and rebuilds without crashing
+- [ ] User: click presets, drag preview, Show on Screen, Glass picker, tab switching, memory after closing
+
 ## Review
 
 - 2026-11-28: built and unit-tested (12 tests); snapshot tuned to the references; installed once on the old Mac.
@@ -39,3 +53,12 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
     was isolated with four bisect builds; `main` stays flat. It was removed.
   - Idle memory is now 23 MB, rising to 28 MB once the icon transitions have run once (a one-time cost). It was
     22 MB on `main`.
+- 2026-11-28: Settings redesign. A prototype first confirmed three things:
+  - `open` reaches `applicationShouldHandleReopen` in a menu-bar-only app;
+  - `NSTabViewController` sizes each tab to its content;
+  - glass renders over an image in a normal window.
+
+  17 tests pass. Captures show both tabs, and presets following setting changes made from outside the window.
+  Fixes made after the first capture:
+  - preset cards overflowing (an aspect-fill image widened the grid cells; it is now an overlay);
+  - the window title read "Untitled".

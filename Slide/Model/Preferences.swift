@@ -11,6 +11,19 @@ enum PrefKey {
     static let bordered = "bordered"
     static let size = "size"
     static let brightnessHUD = "brightnessHUD"
+    static let glass = "glass"
+    /// The settings window's last selected tab.
+    static let settingsTab = "settingsTab"
+    /// The settings preview's background (wallpaper, light, dark).
+    static let previewBackdrop = "previewBackdrop"
+}
+
+/// Which Liquid Glass the pill's track uses.
+enum GlassStyle: String, CaseIterable, Sendable {
+    /// Frosted: blurs and lightens what's behind it.
+    case regular
+    /// More see-through, like iOS's clear glass.
+    case clear
 }
 
 /// One source for the defaults, shared by `@AppStorage` and `Prefs`.
@@ -24,6 +37,7 @@ enum PrefDefault {
     static let bordered = true
     static let size = 1.0
     static let brightnessHUD = true
+    static let glass = GlassStyle.regular
 }
 
 /// Reads settings outside SwiftUI (the key handler and the panel).
@@ -39,6 +53,7 @@ enum Prefs {
             PrefKey.bordered: PrefDefault.bordered,
             PrefKey.size: PrefDefault.size,
             PrefKey.brightnessHUD: PrefDefault.brightnessHUD,
+            PrefKey.glass: PrefDefault.glass.rawValue,
         ])
     }
 
