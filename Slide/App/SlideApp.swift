@@ -22,12 +22,13 @@ enum SlideEntry {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        SlideController.shared.start()
+        Prefs.register()
+        // The welcome window: on the first launch, or at the step `--onboarding <step>` names (a testing aid). While it
+        // shows, it asks for Accessibility itself, so the system prompt doesn't jump in first.
+        let welcome = OnboardingLaunch.step(hasOnboarded: Prefs.hasOnboarded, arguments: CommandLine.arguments)
+        SlideController.shared.start(promptForAccess: welcome == nil)
         MenuBarController.shared.start()
-        // The welcome window: on the first launch, or at the step `--onboarding <step>` names (a testing aid).
-        if let step = OnboardingLaunch.step(hasOnboarded: Prefs.hasOnboarded, arguments: CommandLine.arguments) {
-            OnboardingWindowController.shared.show(at: step)
-        }
+        if let welcome { OnboardingWindowController.shared.show(at: welcome) }
         // Testing aid: `--demo-banner low-battery` (or `connected`) shows that banner once after launch.
         let args = CommandLine.arguments
         if let index = args.firstIndex(of: "--demo-banner"), args.indices.contains(index + 1) {

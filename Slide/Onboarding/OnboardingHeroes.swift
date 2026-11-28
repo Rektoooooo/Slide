@@ -13,6 +13,33 @@ struct HUDDemo: View {
     var bannerLayout: BannerStyle
 
     @State private var index = 0
+    @State private var stage: IntroStage
+    /// The pill's mask has widened from a dot to the full pill (the island has opened).
+    @State private var opened: Bool
+
+    /// The intro, when the window opens: nothing, then the app icon pops in, then the pill slides open from the
+    /// centre at 0 and glides to the first frame, then the loop.
+    private enum IntroStage { case blank, icon, opening, done }
+
+    init(frames: [IslandContent], interval: Double, island: IslandGeometry?, style: PillStyle, showValue: Bool,
+         bannerLayout: BannerStyle, intro: Bool = false) {
+        self.frames = frames
+        self.interval = interval
+        self.island = island
+        self.style = style
+        self.showValue = showValue
+        self.bannerLayout = bannerLayout
+        _stage = State(initialValue: intro ? .blank : .done)
+        _opened = State(initialValue: !intro)
+    }
+
+    /// The frame on show: during the intro, the first frame at 0.
+    private var content: IslandContent {
+        let first = frames[index % frames.count]
+        guard stage != .done, case var .level(pill) = first else { return first }
+        pill.level = 0
+        return .level(pill)
+    }
 
     /// Key presses: the volume rising, AirPods, then brightness.
     static let welcome: [IslandContent] = [
@@ -39,21 +66,42 @@ struct HUDDemo: View {
     ]
 
     var body: some View {
-        let content = frames[index % frames.count]
-        Group {
+        let content = content
+        ZStack {
+            if stage == .icon {
+                IntroIcon()
+                    .transition(.asymmetric(insertion: .scale(scale: 0.3).combined(with: .opacity),
+                                            removal: .scale(scale: 0.6).combined(with: .opacity)))
+            }
             if let island {
-                IslandView(content: content, isOpen: true, cutout: island.cutout.size, showValue: showValue,
+                IslandView(content: content, isOpen: opened, cutout: island.cutout.size, showValue: showValue,
                            bannerLayout: bannerLayout)
                     .padding(.top, island.topInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .animation(.spring(duration: 0.42, bounce: 0.22), value: content)
-            } else {
+            } else if stage == .opening || stage == .done {
                 bottom(content)
+                    .mask {
+                        // Slides open from a dot in the middle.
+                        Capsule().frame(width: (opened ? PillMetrics.width : PillMetrics.height) * style.size + 4,
+                                        height: PillMetrics.height * style.size + 4)
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .offset(y: 12)
+                    .offset(y: 10)
+                    .transition(.opacity)
             }
         }
         .task {
+            if stage == .blank {
+                try? await Task.sleep(for: .seconds(0.3))
+                withAnimation(.spring(duration: 0.7, bounce: 0.45)) { stage = .icon }
+                try? await Task.sleep(for: .seconds(1.05))
+                withAnimation(.smooth(duration: 0.35)) { stage = .opening }
+                try? await Task.sleep(for: .seconds(0.12))
+                withAnimation(.spring(duration: 0.7, bounce: 0.25)) { opened = true }
+                try? await Task.sleep(for: .seconds(0.5))
+                withAnimation(.smooth(duration: 0.9)) { stage = .done }
+            }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(interval))
                 guard !Task.isCancelled else { return }
@@ -265,5 +313,22 @@ struct BrandBackdrop: View {
 
     var body: some View {
         MeshGradient(width: 3, height: 3, points: Self.points, colors: colorScheme == .dark ? Self.dark : Self.light)
+    }
+}
+
+/// The app icon as the intro shows it: lifted off the backdrop with a soft glow behind it.
+private struct IntroIcon: View {
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(.white.opacity(0.35))
+                .frame(width: 110, height: 110)
+                .blur(radius: 30)
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 92, height: 92)
+                .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
+        }
+        .accessibilityHidden(true)
     }
 }

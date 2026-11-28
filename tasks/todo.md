@@ -123,7 +123,7 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 ## 1.0 release: onboarding, DMG, README, public repo (branch design/liquid-glass)
 
 - [x] Welcome window (5 steps: welcome, access, look, extras, try it) with animated heroes over the wallpaper, or an
-      indigo mesh when the wallpaper sits in a guarded folder (Downloads here); fixed 600 x 582 pt
+      indigo mesh when the wallpaper sits in a guarded folder (Downloads here); 540 x 508 pt with an opening intro (backdrop bloom, icon pop, pill slides open, text rises)
 - [x] First launch: no system Accessibility prompt before the welcome asks; closing it early prompts once
 - [x] Launch at login only from /Applications; Show Welcome in General; `--onboarding <step>` testing aid
 - [x] 64 tests; captures of every step (bottom position; external display, so no island this time)

@@ -24,7 +24,9 @@ final class SlideController {
     /// The volume for the menu bar icon.
     let status = VolumeStatus()
 
-    func start() {
+    /// Starts everything; `promptForAccess` shows the system Accessibility prompt if access is missing (the welcome
+    /// window asks instead when it shows).
+    func start(promptForAccess: Bool) {
         guard !started else { return }
         started = true
         Prefs.register()
@@ -75,10 +77,9 @@ final class SlideController {
         }
         capsLock.start()
 
-        // Create the tap only once Accessibility is granted; before that the system refuses it. On the first launch
-        // the welcome window explains and asks, so the system prompt waits for it.
+        // Create the tap only once Accessibility is granted; before that the system refuses it.
         Task { @MainActor [tap] in
-            await AccessibilityMonitor.shared.waitUntilTrusted(prompt: Prefs.hasOnboarded)
+            await AccessibilityMonitor.shared.waitUntilTrusted(prompt: promptForAccess)
             tap.start()
         }
     }

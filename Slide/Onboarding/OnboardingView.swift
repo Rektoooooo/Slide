@@ -2,7 +2,9 @@ import ServiceManagement
 import SwiftUI
 
 /// The welcome window: an animated hero over the wallpaper, the step's text and choices, and a bottom bar with the
-/// page dots and buttons. The choices write the same settings as the Settings window, so they apply at once.
+/// page dots and buttons. The choices write the same settings as the Settings window, so they apply at once. On the
+/// first step it opens with a short intro: the backdrop blooms, the app icon pops in and slides open into the pill,
+/// and the text rises in after it.
 struct OnboardingView: View {
     @Bindable var model: OnboardingModel
     var onFinish: (_ openSettings: Bool) -> Void
@@ -26,14 +28,26 @@ struct OnboardingView: View {
     /// Pre-checked on the first run; applied when leaving the Extras step.
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
         || (!Prefs.hasOnboarded && OnboardingView.canLaunchAtLogin)
+    /// The intro: the backdrop has bloomed in, and how many pieces of the first step have risen in.
+    @State private var bloomed: Bool
+    @State private var revealed: Int
 
     private let access = AccessibilityMonitor.shared
 
-    static let width: CGFloat = 600
-    static let heroHeight: CGFloat = 220
-    private static let contentHeight: CGFloat = 300
-    private static let barHeight: CGFloat = 62
+    static let width: CGFloat = 540
+    static let heroHeight: CGFloat = 190
+    private static let contentHeight: CGFloat = 262
+    private static let barHeight: CGFloat = 56
     static let size = CGSize(width: width, height: heroHeight + contentHeight + barHeight)
+    /// Title, subtitle, three tiles, the bottom bar.
+    private static let introPieces = 6
+
+    init(model: OnboardingModel, onFinish: @escaping (_ openSettings: Bool) -> Void) {
+        self.model = model
+        self.onFinish = onFinish
+        _bloomed = State(initialValue: !model.playIntro)
+        _revealed = State(initialValue: model.playIntro ? 0 : Self.introPieces)
+    }
 
     /// A login item pointing into the mounted DMG (or Downloads) would break once it's ejected or moved.
     static var canLaunchAtLogin: Bool { Bundle.main.bundleURL.path.hasPrefix("/Applications/") }
@@ -65,6 +79,7 @@ struct OnboardingView: View {
             .frame(width: Self.width, height: Self.contentHeight, alignment: .top)
             .clipped()
             bottomBar
+                .rise(revealed >= Self.introPieces)
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .ignoresSafeArea()
@@ -72,6 +87,7 @@ struct OnboardingView: View {
         .animation(.smooth(duration: 0.3), value: position)
         .animation(.smooth(duration: 0.3), value: access.isTrusted)
         .task { scene = await HeroScene.load() }
+        .task { await playIntro() }
         // While a step shows the permission, follow it closely (the controller's own check is slower).
         .task(id: model.step) {
             guard model.step == .access || model.step == .done else { return }
@@ -86,6 +102,18 @@ struct OnboardingView: View {
         }
     }
 
+    /// The text rises in, piece by piece, while the hero's icon opens into the pill (`HUDDemo` times that part).
+    private func playIntro() async {
+        guard model.playIntro else { return }
+        withAnimation(.smooth(duration: 1.1)) { bloomed = true }
+        try? await Task.sleep(for: .seconds(0.9))
+        for piece in 1...Self.introPieces {
+            withAnimation(.spring(duration: 0.6, bounce: 0.2)) { revealed = piece }
+            try? await Task.sleep(for: .seconds(piece == Self.introPieces - 1 ? 0.45 : 0.11))
+        }
+        model.playIntro = false
+    }
+
     // MARK: Hero
 
     /// The wallpaper (the top of the screen in island mode, the bottom otherwise) with the step's animation on it.
@@ -93,12 +121,17 @@ struct OnboardingView: View {
         let island = islandHero
         let wallpaper = island != nil ? scene.top : scene.bottom
         return ZStack {
-            if scene.usesWallpaper, wallpaper != nil {
-                StageBackground(backdrop: .wallpaper, wallpaper: wallpaper)
-                    .frame(width: Self.width, height: Self.heroHeight, alignment: island != nil ? .top : .bottom)
-            } else {
-                BrandBackdrop()
+            Group {
+                if scene.usesWallpaper, wallpaper != nil {
+                    StageBackground(backdrop: .wallpaper, wallpaper: wallpaper)
+                        .frame(width: Self.width, height: Self.heroHeight, alignment: island != nil ? .top : .bottom)
+                } else {
+                    BrandBackdrop()
+                }
             }
+            .scaleEffect(bloomed ? 1 : 1.2)
+            .blur(radius: bloomed ? 0 : 28)
+            .opacity(bloomed ? 1 : 0)
             if let island {
                 // The menu bar strip, slightly darkened like the real one over a wallpaper.
                 Rectangle().fill(.black.opacity(0.18))
@@ -116,17 +149,17 @@ struct OnboardingView: View {
         .clipped()
         .overlay(alignment: .bottom) {
             LinearGradient(colors: [.clear, Color(nsColor: .windowBackgroundColor)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 34)
+                .frame(height: 30)
         }
     }
 
     @ViewBuilder
     private func heroForeground(island: IslandGeometry?) -> some View {
-        let style = pillStyle(size: min(size, 1.2))
+        let style = pillStyle(size: min(size, 1.1))
         switch model.step {
         case .welcome:
             HUDDemo(frames: HUDDemo.welcome, interval: 1.3, island: island, style: style, showValue: showValue,
-                    bannerLayout: bannerStyle)
+                    bannerLayout: bannerStyle, intro: model.playIntro)
         case .access:
             AccessHero(trusted: access.isTrusted)
         case .look:
@@ -145,19 +178,21 @@ struct OnboardingView: View {
     private func content(for step: OnboardingStep) -> some View {
         VStack(spacing: 0) {
             Text(title(step))
-                .font(.system(size: 26, weight: .bold))
+                .font(.system(size: 24, weight: .bold))
+                .rise(revealed >= 1)
             Text(subtitle(step))
-                .font(.system(size: 13.5))
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 470)
+                .frame(maxWidth: 440)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
+                .padding(.top, 6)
+                .rise(revealed >= 2)
             detail(step)
-                .padding(.top, 20)
+                .padding(.top, 16)
         }
-        .padding(.top, 8)
-        .padding(.horizontal, 36)
+        .padding(.top, 4)
+        .padding(.horizontal, 32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -167,7 +202,7 @@ struct OnboardingView: View {
         case .access: "Let Slide use the keys"
         case .look: scene.island != nil ? "Choose where it appears" : "Pick a style"
         case .extras: "A few extras"
-        case .done: "You're all set"
+        case .done: access.isTrusted ? "You're all set" : "Almost there"
         }
     }
 
@@ -176,13 +211,15 @@ struct OnboardingView: View {
         case .welcome:
             "Volume and brightness in Liquid Glass: a pill that shows where you look, knows your AirPods, and stays out of the way."
         case .access:
-            "Slide needs Accessibility access to take over the volume and brightness keys and show its pill instead of macOS's. It's used only for its keys and gestures, and nothing leaves your Mac."
+            "Slide needs Accessibility access to take over the volume and brightness keys. It uses it for nothing else, and nothing leaves your Mac."
         case .look:
             "You can change this any time in Settings."
         case .extras:
             "Turn on what you like. All of it is in Settings later."
         case .done:
-            "Press a volume key to try it."
+            access.isTrusted
+                ? "Press a volume key to try it. A few things worth knowing:"
+                : "One permission left, then the keys are Slide's."
         }
     }
 
@@ -198,10 +235,13 @@ struct OnboardingView: View {
     }
 
     private var features: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             FeatureTile(symbol: "speaker.wave.2.fill", title: "Volume & brightness", text: "A glass pill you can drag")
+                .rise(revealed >= 3)
             FeatureTile(symbol: "airpods.pro", title: "Your devices", text: "A banner with the battery")
+                .rise(revealed >= 4)
             FeatureTile(symbol: "mic.slash.fill", title: "Indicators", text: "Mic mute and Caps Lock")
+                .rise(revealed >= 5)
         }
     }
 
@@ -223,21 +263,20 @@ struct OnboardingView: View {
         .background(.quaternary.opacity(0.6), in: Capsule())
     }
 
-    @ViewBuilder
     private var lookChoices: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             if let island = scene.island {
-                HStack(spacing: 14) {
+                HStack(spacing: 12) {
                     Button { position = .bottom } label: {
                         StyleCard(title: "Bottom", isSelected: position == .bottom, backdrop: backdrop,
-                                  wallpaper: scene.bottom, pillBottom: 40, scale: 0.5, height: 60) { scale in
+                                  wallpaper: scene.bottom, pillBottom: 28, scale: 0.42, height: 46) { scale in
                             PillView(state: PillState(kind: .volume, level: 0.55), style: pillStyle(size: scale))
                         }
                     }
                     .buttonStyle(.plain)
                     Button { position = .island } label: {
                         StyleCard(title: "Island", isSelected: position == .island, backdrop: backdrop,
-                                  wallpaper: scene.top, pillBottom: island.topInset, scale: 0.5, height: 60,
+                                  wallpaper: scene.top, pillBottom: island.topInset, scale: 0.42, height: 46,
                                   anchorTop: true) { scale in
                             IslandView(content: .level(PillState(kind: .volume, level: 0.55)), isOpen: true,
                                        cutout: island.cutout.size, showValue: showValue, bannerLayout: bannerStyle)
@@ -248,8 +287,8 @@ struct OnboardingView: View {
                 }
             }
             if islandHero == nil {
-                PresetGrid(current: look, backdrop: backdrop, wallpaper: scene.bottom, pillBottom: 45,
-                           columnCount: 5, scale: 0.4)
+                PresetGrid(current: look, backdrop: backdrop, wallpaper: scene.bottom, pillBottom: 50,
+                           columnCount: 5, scale: 0.37)
             } else {
                 Text("The island is black like the camera cutout, so the glass styles apply to the bottom pill only. On a screen without a cutout, the bottom pill shows.")
                     .font(.callout)
@@ -261,58 +300,62 @@ struct OnboardingView: View {
     }
 
     private var extras: some View {
-        Form {
-            Toggle(isOn: $launchAtLogin) {
-                Text("Launch at login")
-                Text(Self.canLaunchAtLogin ? "Start Slide when you log in." : "Move Slide to Applications first.")
-            }
-            .disabled(!Self.canLaunchAtLogin)
-            Toggle(isOn: $deviceBanner) {
-                Text("Device banner")
-                Text("When AirPods or headphones connect, with their battery.")
-            }
-            Toggle(isOn: $micShortcutEnabled) {
-                Text("Microphone shortcut")
-                Text("\(micShortcut.title) mutes and unmutes the mic from any app.")
-            }
-            Toggle(isOn: $capsLockPill) {
-                Text("Caps Lock pill")
-                Text("Shows when Caps Lock turns on or off.")
-            }
+        VStack(spacing: 0) {
+            ExtraRow(symbol: "power", tint: .green, title: "Launch at login",
+                     text: Self.canLaunchAtLogin ? "Start Slide when you log in." : "Move Slide to Applications first.",
+                     isOn: $launchAtLogin)
+                .disabled(!Self.canLaunchAtLogin)
+            Divider().padding(.leading, 52)
+            ExtraRow(symbol: "airpods.pro", tint: .blue, title: "Device banner",
+                     text: "When AirPods or headphones connect, with their battery.", isOn: $deviceBanner)
+            Divider().padding(.leading, 52)
+            ExtraRow(symbol: "mic.slash.fill", tint: .red, title: "Microphone shortcut",
+                     text: "\(micShortcut.title) mutes and unmutes the mic from any app.", isOn: $micShortcutEnabled)
+            Divider().padding(.leading, 52)
+            ExtraRow(symbol: "capslock.fill", tint: .purple, title: "Caps Lock pill",
+                     text: "Shows when Caps Lock turns on or off.", isOn: $capsLockPill)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .scrollDisabled(true)
-        .padding(.horizontal, -20)
-        .padding(.top, -24)
+        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var tips: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(spacing: 10) {
             if !access.isTrusted {
-                HStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .frame(width: 22)
-                    Text("The keys need Accessibility access.")
+                HStack(spacing: 12) {
+                    IconSquare(symbol: "lock.open.fill", tint: .orange)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Allow Accessibility access").font(.system(size: 13, weight: .semibold))
+                        Text("Until then, macOS keeps its own pop-ups.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
                     Spacer(minLength: 8)
-                    Button(access.hasPrompted ? "Open System Settings" : "Allow Access…") { access.requestAccess() }
+                    Button(access.hasPrompted ? "Open Settings" : "Allow Access…") { access.requestAccess() }
+                        .buttonStyle(.glassProminent)
+                        .tint(.orange)
                 }
-                .padding(.vertical, 8)
-                .padding(.horizontal, 10)
-                .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .padding(.horizontal, -10)
-                .padding(.bottom, 2)
+                .padding(10)
+                .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.orange.opacity(0.3), lineWidth: 1)
+                }
             }
-            if clickDrag { Tip(symbol: "hand.draw.fill", text: "Drag along the pill to set the level.") }
-            if showMenuBarIcon { Tip(symbol: "menubar.rectangle", text: "Scroll on Slide's menu bar icon to change the volume.") }
-            if micShortcutEnabled { Tip(symbol: "mic.slash.fill", text: "Press \(micShortcut.title) to mute the microphone in any app.") }
-            Tip(symbol: "gearshape.fill", text: showMenuBarIcon
-                ? "Settings are in the menu bar icon's menu."
-                : "Open Slide again from Spotlight or Finder for Settings.")
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                if clickDrag {
+                    TipCard(symbol: "hand.draw.fill", tint: .blue, title: "Drag the pill", text: "Slide along it to set the level.")
+                }
+                if showMenuBarIcon {
+                    TipCard(symbol: "menubar.arrow.up.rectangle", tint: .indigo, title: "Scroll the icon",
+                            text: "In the menu bar, for the volume.")
+                }
+                if micShortcutEnabled {
+                    TipCard(symbol: "mic.slash.fill", tint: .red, title: "Mute the mic",
+                            text: "Press \(micShortcut.title) in any app.")
+                }
+                TipCard(symbol: "gearshape.fill", tint: .gray, title: "Settings",
+                        text: showMenuBarIcon ? "In the menu bar icon's menu." : "Open Slide again to get there.")
+            }
         }
-        .font(.callout)
-        .frame(maxWidth: 460, alignment: .leading)
     }
 
     // MARK: Bottom bar
@@ -321,7 +364,7 @@ struct OnboardingView: View {
         let trusted = access.isTrusted
         let primary = model.step.primary(trusted: trusted, askedForAccess: access.hasPrompted)
         let secondary = model.step.secondary(trusted: trusted)
-        return HStack(spacing: 10) {
+        return HStack(spacing: 8) {
             PageDots(current: model.step)
             Spacer()
             if let previous = model.step.previous {
@@ -337,7 +380,7 @@ struct OnboardingView: View {
                 .keyboardShortcut(.defaultAction)
         }
         .controlSize(.large)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 20)
         .frame(width: Self.width, height: Self.barHeight)
     }
 
@@ -372,7 +415,7 @@ struct HeroScene {
     var bottom: WallpaperCrop?
     var top: WallpaperCrop?
     var island: IslandGeometry?
-    /// False when the wallpaper can't be read without a privacy prompt: the sample backdrop shows instead.
+    /// False when the wallpaper can't be read without a privacy prompt: the brand backdrop shows instead.
     var usesWallpaper = false
 
     @MainActor
@@ -385,6 +428,15 @@ struct HeroScene {
         scene.bottom = await Wallpaper.bottomCentre(crop: crop)
         scene.top = await Wallpaper.topCentre(crop: crop)
         return scene
+    }
+}
+
+private extension View {
+    /// Rises into place (fading and sharpening) once `visible`: the intro's text.
+    func rise(_ visible: Bool) -> some View {
+        opacity(visible ? 1 : 0)
+            .offset(y: visible ? 0 : 14)
+            .blur(radius: visible ? 0 : 6)
     }
 }
 
@@ -406,40 +458,95 @@ private struct PageDots: View {
     }
 }
 
+/// A symbol on a coloured rounded square, like the icons in System Settings.
+private struct IconSquare: View {
+    var symbol: String
+    var tint: Color
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+}
+
 private struct FeatureTile: View {
     var symbol: String
     var title: String
     var text: String
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 5) {
             Image(systemName: symbol)
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(.tint)
-                .frame(height: 26)
-            Text(title).font(.callout.weight(.semibold))
+                .frame(height: 24)
+            Text(title).font(.system(size: 12.5, weight: .semibold))
             Text(text)
-                .font(.caption)
+                .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .padding(.horizontal, 8)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 6)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
-private struct Tip: View {
+/// A switch row of the Extras step: icon, title and a line of help, then the switch.
+private struct ExtraRow: View {
     var symbol: String
+    var tint: Color
+    var title: String
+    var text: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            IconSquare(symbol: symbol, tint: tint)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 13, weight: .medium))
+                Text(text)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Toggle(title, isOn: $isOn)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .labelsHidden()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+}
+
+/// One of the last step's tips: a small card with a coloured icon.
+private struct TipCard: View {
+    var symbol: String
+    var tint: Color
+    var title: String
     var text: String
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: symbol)
-                .foregroundStyle(.tint)
-                .frame(width: 22)
-            Text(text)
+            IconSquare(symbol: symbol, tint: tint)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 12.5, weight: .semibold))
+                Text(text)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

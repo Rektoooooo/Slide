@@ -7,6 +7,8 @@ import SwiftUI
 final class OnboardingModel {
     var step = OnboardingStep.welcome
     var forward = true
+    /// The opening animation plays when the window opens on the first step (not with Reduce Motion).
+    var playIntro = false
 
     func go(to step: OnboardingStep) {
         let forward = step.rawValue >= self.step.rawValue
@@ -36,6 +38,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     func show(at step: OnboardingStep? = nil) {
         if window == nil {
             model.step = step ?? .welcome
+            model.forward = true
+            model.playIntro = model.step == .welcome && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             window = makeWindow()
         } else if let step {
             model.go(to: step)

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/welcome.png" width="600" alt="Slide's welcome window, with the glass pill over an indigo background">
+  <img src="docs/welcome.png" width="652" alt="Slide's welcome window, with the glass pill over an indigo background">
 </p>
 
 ## What it does
@@ -31,7 +31,7 @@
   border, previewed live in Settings.
 
 <p align="center">
-  <img src="docs/settings.png" width="520" alt="The Appearance settings: a live preview of the pill and the five style presets">
+  <img src="docs/settings.png" width="546" alt="The Appearance settings: a live preview of the pill and the five style presets">
 </p>
 
 ## Install
