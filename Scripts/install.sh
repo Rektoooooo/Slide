@@ -15,7 +15,7 @@ echo "Building $(git rev-parse --short HEAD)…"
 (cd "$SRC" && xcodegen generate --quiet && xcodebuild -project Slide.xcodeproj -scheme Slide -configuration Release \
     -derivedDataPath build -destination 'platform=macOS,arch=arm64' build -quiet)
 
-pkill -f "^$APP/Contents/MacOS/Slide$" 2>/dev/null || true
+pkill -f "^$APP/Contents/MacOS/Slide" 2>/dev/null || true
 sleep 1
 
 rm -rf "$APP"
