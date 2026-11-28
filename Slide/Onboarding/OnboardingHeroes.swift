@@ -82,9 +82,14 @@ struct HUDDemo: View {
             } else if stage == .opening || stage == .done {
                 bottom(content)
                     .mask {
-                        // Slides open from a dot in the middle.
-                        Capsule().frame(width: (opened ? PillMetrics.width : PillMetrics.height) * style.size + 4,
-                                        height: PillMetrics.height * style.size + 4)
+                        if stage == .done {
+                            // Nothing clipped once the intro is over: the banner is wider and taller than the pill.
+                            Rectangle().frame(width: OnboardingView.width, height: OnboardingView.heroHeight)
+                        } else {
+                            // Slides open from a dot in the middle.
+                            Capsule().frame(width: (opened ? PillMetrics.width : PillMetrics.height) * style.size + 4,
+                                            height: PillMetrics.height * style.size + 4)
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .offset(y: 10)
