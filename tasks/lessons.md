@@ -39,6 +39,18 @@ a band that sits 115 pt up the screen right next to the mini pill.
 `ScreenGeometry.pillBottom × scale`. Before calling a preview wrong, compare it with a capture of the real desktop
 (`screencapture -l <Wallpaper window>`).
 
+## AirPods battery without a permission prompt (2026-11-28)
+`system_profiler SPBluetoothDataType -json -detailLevel basic` lists `device_batteryLevelLeft`, `Right` and
+`Case` per `device_address`, in about 0.05 s, with no Bluetooth permission prompt. IOBluetooth's private battery
+properties would need one.
+- **Formatting:** values are localized ("100 %" with a non-breaking space), so parse only the digits.
+- **Fixtures:** keep them synthetic. Real device names and addresses don't belong in the repo.
+
+## Settings tabs must fit small screens (2026-11-28)
+Tabs use their natural height with scrolling off. A 941 pt tab only just fit a 14" MacBook, and a 13" Air would cut
+off its bottom.
+**Rule:** keep each tab under about 850 pt, and give a growing feature its own tab rather than stacking sections.
+
 ## Restoring settings after a scripted test (2026-11-28)
 `defaults import` merges keys; it does not replace the domain. Keys written during the test survive it.
 **Rule:** `defaults export` first. Afterwards, `defaults delete` every key the test wrote that the backup doesn't

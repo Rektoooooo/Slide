@@ -137,8 +137,8 @@ struct PillView: View {
     }
 }
 
-/// Liquid Glass behind the pill, live mode only.
-private struct PillGlass: ViewModifier {
+/// Liquid Glass behind the pill (live mode only) and the device banner.
+struct PillGlass: ViewModifier {
     var enabled: Bool
     var style: GlassStyle
     var interactive: Bool
@@ -164,8 +164,10 @@ struct LivePillView: View {
     @AppStorage(PrefKey.size) private var size = PrefDefault.size
     @AppStorage(PrefKey.clickDrag) private var clickDrag = PrefDefault.clickDrag
     @AppStorage(PrefKey.glass) private var glass = PrefDefault.glass
+    @AppStorage(PrefKey.bannerStyle) private var bannerStyle = PrefDefault.bannerStyle
 
     @State private var stretch: CGFloat = 1
+    @Namespace private var glassNamespace
 
     private var style: PillStyle {
         PillStyle(showValue: showValue, bordered: bordered, contrast: contrast, size: size, glass: glass, interactive: clickDrag)
@@ -175,17 +177,27 @@ struct LivePillView: View {
         let width = PillMetrics.width * size
         GlassEffectContainer {
             if model.isShown {
-                PillView(state: model.pill, style: style)
-                    .gesture(drag(width: width), isEnabled: clickDrag)
-                    // Pressing past an end stretches the pill towards that end and thins it a little, like a
-                    // liquid, then springs back.
-                    .scaleEffect(x: stretch, y: 2 - stretch, anchor: model.bandDirection == .up ? .leading : .trailing)
-                    .glassEffectTransition(.materialize)
-                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+                // The same glass identity for both, so a key press during the banner morphs it into the pill.
+                if let banner = model.banner {
+                    DeviceBannerView(banner: banner, style: style, layout: bannerStyle)
+                        .glassEffectID("hud", in: glassNamespace)
+                        .glassEffectTransition(.materialize)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                } else {
+                    PillView(state: model.pill, style: style)
+                        .gesture(drag(width: width), isEnabled: clickDrag)
+                        // Pressing past an end stretches the pill towards that end and thins it a little, like a
+                        // liquid, then springs back.
+                        .scaleEffect(x: stretch, y: 2 - stretch, anchor: model.bandDirection == .up ? .leading : .trailing)
+                        .glassEffectID("hud", in: glassNamespace)
+                        .glassEffectTransition(.materialize)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
             }
         }
         // Pops in like iOS glass, glides out. HUDController.fadeDuration covers the hide.
         .animation(model.isShown ? .spring(duration: 0.42, bounce: 0.22) : .smooth(duration: 0.25), value: model.isShown)
+        .animation(.spring(duration: 0.4, bounce: 0.18), value: model.banner == nil)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(HUDPanel.padding)
         .onChange(of: model.bandPulse) {

@@ -13,6 +13,7 @@ private struct DeviceIdentity {
     var terminalTypes: [UInt32]
     var modelUID: String?
     var name: String?
+    var uid: String?
 }
 
 /// Reads and writes the default output device's volume and mute, and reports changes made elsewhere (Control
@@ -21,6 +22,16 @@ private struct DeviceIdentity {
 final class VolumeController {
     /// Called when the state changed without Slide having caused it.
     var onExternalChange: ((VolumeState) -> Void)?
+    /// Called when the sound moves to another output device, with that device and its volume.
+    var onDeviceChange: ((DeviceInfo, VolumeState) -> Void)?
+
+    /// The current output device, for the device banner.
+    var currentDevice: DeviceInfo? {
+        guard deviceID != kAudioObjectUnknown else { return nil }
+        let isBluetooth = identity.transport == AudioOutput.Transport.bluetooth || identity.transport == AudioOutput.Transport.bluetoothLE
+        return DeviceInfo(name: identity.name ?? "Output", output: currentOutput(), transport: identity.transport,
+                          bluetoothAddress: isBluetooth ? DeviceBattery.bluetoothAddress(fromDeviceUID: identity.uid) : nil)
+    }
 
     private var deviceID = AudioObjectID(kAudioObjectUnknown)
     private var identity = DeviceIdentity(terminalTypes: [])
@@ -116,7 +127,8 @@ final class VolumeController {
                 return AudioObjectGetPropertyData(stream, &address, 0, nil, &size, &value) == noErr ? value : nil
             },
             modelUID: getString(id, UInt32(kAudioDevicePropertyModelUID)),
-            name: getString(id, UInt32(kAudioObjectPropertyName)))
+            name: getString(id, UInt32(kAudioObjectPropertyName)),
+            uid: getString(id, UInt32(kAudioDevicePropertyDeviceUID)))
     }
 
     private func outputStreams(of id: AudioObjectID) -> [AudioObjectID] {
@@ -144,7 +156,12 @@ final class VolumeController {
         attachToDefaultDevice()
         let state = readState()
         lastState = state
-        if let state { onExternalChange?(state) }
+        guard let state else { return }
+        if let device = currentDevice, let onDeviceChange {
+            onDeviceChange(device, state)
+        } else {
+            onExternalChange?(state)
+        }
     }
 
     private func deviceStateChanged() {

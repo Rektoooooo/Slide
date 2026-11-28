@@ -24,6 +24,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let tabs = SettingsTabsController()
         tabs.tabStyle = .toolbar
         tabs.addTab(AppearanceSettings(), label: "Appearance", symbol: "paintbrush")
+        tabs.addTab(DevicesSettings(), label: "Devices", symbol: "headphones")
         tabs.addTab(GeneralSettings(), label: "General", symbol: "gearshape")
         let saved = UserDefaults.standard.integer(forKey: PrefKey.settingsTab)
         tabs.selectedTabViewItemIndex = tabs.tabViewItems.indices.contains(saved) ? saved : 0

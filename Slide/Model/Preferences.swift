@@ -17,6 +17,9 @@ enum PrefKey {
     /// The settings preview's background (wallpaper, light, dark).
     static let previewBackdrop = "previewBackdrop"
     static let showMenuBarIcon = "showMenuBarIcon"
+    static let deviceBanner = "deviceBanner"
+    static let bannerStyle = "bannerStyle"
+    static let bannerOnSpeakers = "bannerOnSpeakers"
 }
 
 /// Which Liquid Glass the pill's track uses.
@@ -25,6 +28,14 @@ enum GlassStyle: String, CaseIterable, Sendable {
     case regular
     /// More see-through, like iOS's clear glass.
     case clear
+}
+
+/// How the device banner shows the battery.
+enum BannerStyle: String, CaseIterable, Sendable {
+    /// Rings for the buds and the case.
+    case rings
+    /// A line of text with battery icons.
+    case compact
 }
 
 /// One source for the defaults, shared by `@AppStorage` and `Prefs`.
@@ -40,6 +51,9 @@ enum PrefDefault {
     static let brightnessHUD = true
     static let glass = GlassStyle.regular
     static let showMenuBarIcon = true
+    static let deviceBanner = true
+    static let bannerStyle = BannerStyle.rings
+    static let bannerOnSpeakers = true
 }
 
 /// Reads settings outside SwiftUI (the key handler and the panel).
@@ -57,6 +71,9 @@ enum Prefs {
             PrefKey.brightnessHUD: PrefDefault.brightnessHUD,
             PrefKey.glass: PrefDefault.glass.rawValue,
             PrefKey.showMenuBarIcon: PrefDefault.showMenuBarIcon,
+            PrefKey.deviceBanner: PrefDefault.deviceBanner,
+            PrefKey.bannerStyle: PrefDefault.bannerStyle.rawValue,
+            PrefKey.bannerOnSpeakers: PrefDefault.bannerOnSpeakers,
         ])
     }
 
@@ -65,6 +82,8 @@ enum Prefs {
     static var minimize: Bool { UserDefaults.standard.bool(forKey: PrefKey.minimize) }
     static var minimizeAfter: Int { max(1, UserDefaults.standard.integer(forKey: PrefKey.minimizeAfter)) }
     static var brightnessHUD: Bool { UserDefaults.standard.bool(forKey: PrefKey.brightnessHUD) }
+    static var deviceBanner: Bool { UserDefaults.standard.bool(forKey: PrefKey.deviceBanner) }
+    static var bannerOnSpeakers: Bool { UserDefaults.standard.bool(forKey: PrefKey.bannerOnSpeakers) }
     static var size: Double {
         let value = UserDefaults.standard.double(forKey: PrefKey.size)
         return value > 0 ? value : PrefDefault.size

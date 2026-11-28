@@ -10,6 +10,7 @@ final class SlideController {
     private let brightness = BrightnessController()
     private let hud = HUDController()
     private var started = false
+    private var batteryTask: Task<Void, Never>?
 
     /// The volume for the menu bar icon.
     let status = VolumeStatus()
@@ -25,6 +26,16 @@ final class SlideController {
             // While paused, macOS shows its own pop-up for the change; the menu bar icon still follows.
             guard !Prefs.paused else { return }
             hud.present(kind: .volume, level: state.level, muted: state.muted, output: state.output)
+        }
+        volume.onDeviceChange = { [weak self] device, state in
+            guard let self else { return }
+            status.update(level: state.level, muted: state.muted)
+            if BannerRule.shouldShow(enabled: Prefs.deviceBanner, onSpeakers: Prefs.bannerOnSpeakers,
+                                     paused: Prefs.paused, output: device.output) {
+                showBanner(for: device, state: state)
+            } else if !Prefs.paused {
+                hud.present(kind: .volume, level: state.level, muted: state.muted, output: state.output)
+            }
         }
         volume.start()
         if let state = volume.readState() { status.update(level: state.level, muted: state.muted) }
@@ -43,6 +54,30 @@ final class SlideController {
     func showOnScreen() {
         guard let state = volume.readState() else { return }
         hud.present(kind: .volume, level: state.level, muted: state.muted, output: state.output, countsAsChange: false)
+    }
+
+    /// Shows the device banner for the current output, for trying it from Settings.
+    func previewBanner() {
+        guard let device = volume.currentDevice, let state = volume.readState() else { return }
+        showBanner(for: device, state: state)
+    }
+
+    /// The banner first, then its battery once read: right after a pair connects the level can take a second or
+    /// two to appear, so one retry.
+    private func showBanner(for device: DeviceInfo, state: VolumeState) {
+        hud.presentDevice(device, level: state.level, muted: state.muted)
+        batteryTask?.cancel()
+        guard let address = device.bluetoothAddress else { return }
+        batteryTask = Task { @MainActor [weak self] in
+            for attempt in 0..<2 {
+                if attempt > 0 { try? await Task.sleep(for: .milliseconds(1500)) }
+                guard !Task.isCancelled else { return }
+                if let battery = await BatteryReader.read(address: address) {
+                    self?.hud.updateBattery(battery, for: address)
+                    return
+                }
+            }
+        }
     }
 
     /// Returns true when the key was handled (and should be swallowed).

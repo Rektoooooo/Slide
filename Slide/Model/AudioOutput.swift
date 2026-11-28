@@ -22,6 +22,17 @@ enum AirPodsModel: Equatable, Sendable, CaseIterable {
         }
     }
 
+    /// The charging case, for the case's battery ring. AirPods Max have no case.
+    var caseSymbol: String? {
+        switch self {
+        case .standard: "airpods.chargingcase.wireless.fill"
+        case .gen3: "airpods.gen3.chargingcase.wireless.fill"
+        case .gen4: "airpods.gen4.chargingcase.wireless.fill"
+        case .proGen1, .pro, .proGen3: "airpods.pro.chargingcase.wireless.fill"
+        case .max: nil
+        }
+    }
+
     /// Apple's Bluetooth product IDs (vendor 0x004C). 0x2027 was checked on a real pair; the rest come from
     /// community decoder tables (LinuxPods, which cites LibrePods and AirPodsDesktop), so unknown IDs fall back to the
     /// device name.
@@ -99,5 +110,37 @@ enum AudioOutput: Equatable, Sendable {
         guard let parts = modelUID?.lowercased().split(separator: " "), parts.count == 2,
               let vendor = Int(parts[1], radix: 16), vendor == 0x4C else { return nil }
         return Int(parts[0], radix: 16)
+    }
+}
+
+/// The output device as the device banner shows it.
+struct DeviceInfo: Equatable, Sendable {
+    var name: String
+    var output: AudioOutput
+    var transport: UInt32?
+    /// For reading the battery; nil for anything that isn't Bluetooth.
+    var bluetoothAddress: String?
+
+    /// The banner's icon: the AirPods model, headphones, the laptop for its own speakers, a speaker otherwise.
+    var symbol: String {
+        switch output {
+        case let .airPods(model): model.symbol
+        case .headphones: "headphones"
+        case .speakers: transport == AudioOutput.Transport.builtIn ? "laptopcomputer" : "hifispeaker.fill"
+        }
+    }
+
+    /// The icon in the case's battery ring.
+    var caseSymbol: String? {
+        if case let .airPods(model) = output { return model.caseSymbol }
+        return nil
+    }
+}
+
+/// When a switch of the output device shows the banner.
+enum BannerRule {
+    static func shouldShow(enabled: Bool, onSpeakers: Bool, paused: Bool, output: AudioOutput) -> Bool {
+        guard enabled, !paused else { return false }
+        return output != .speakers || onSpeakers
     }
 }

@@ -47,6 +47,15 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 - [x] Checked: menu bar at 20/75/muted, hide/relaunch/show, Pause, memory flat (56 MB with Settings open)
 - [ ] User: headphones other than AirPods, switching back to speakers, the menu's Pause checkmark
 
+## Device banner (branch design/liquid-glass)
+
+- [x] Battery via `system_profiler SPBluetoothDataType -json -detailLevel basic` (0.05 s, no prompt), matched by
+      Bluetooth address from the CoreAudio device UID; one retry after 1.5 s
+- [x] Banner on output switch: Rings / Compact, icon bounce, rings fill, morph into the pill on a key press
+- [x] Devices tab: on/off, style, also on speakers, Show Banner; General back to 725 pt
+- [x] 35 tests; live captures with AirPods Pro 3; memory 24 → 28 MB, then flat over 20 switches; 0 % idle CPU
+- [ ] User: non-Apple Bluetooth headphones (single battery level), the Show Banner button
+
 ## Review
 
 - 2026-11-28: built and unit-tested (12 tests); snapshot tuned to the references; installed once on the old Mac.

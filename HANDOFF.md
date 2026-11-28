@@ -63,6 +63,9 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - [ ] Volume up while muted unmutes. Presses past 0 or 100 rubber-band.
 - [x] AirPods show their own glyph (AirPods Pro 3 checked live: model UID `2027 4c`, `airpods.pro.gen3`).
 - [ ] Other headphones show the headphones icon; switching back to the speakers shows speaker waves.
+- [x] Device banner on output switches: Rings and Compact, battery from `system_profiler` (AirPods Pro 3 checked
+      live, buds and case), morph into the pill on a key press, nothing while paused, speakers optional.
+- [ ] Device banner with non-Apple Bluetooth headphones (single battery key not seen on real hardware yet).
 - [x] Menu bar icon follows the volume and mute; Show in menu bar hides it. Hidden, Slide keeps working and
       relaunching opens Settings.
 - [ ] Brightness keys change the built-in screen and show the sun pill.
@@ -95,7 +98,10 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/App/MenuBarIcon.swift` | The speaker-and-bar template icon, drawn per volume step |
 | `Slide/Keys/MediaKeyTap.swift` | CGEventTap on NSSystemDefined, Accessibility monitor |
 | `Slide/Audio/VolumeController.swift` | CoreAudio volume, mute, device identity, change listeners |
-| `Slide/Model/AudioOutput.swift` | Speakers / headphones / which AirPods, from CoreAudio's properties (tested) |
+| `Slide/Model/AudioOutput.swift` | Speakers / headphones / which AirPods (tested); `DeviceInfo`, `BannerRule` |
+| `Slide/Audio/DeviceBattery.swift` | Battery of Bluetooth audio from `system_profiler -json` (no permission prompt) |
+| `Slide/HUD/DeviceBannerView.swift` | The device banner: Rings or Compact, same glass as the pill |
+| `Slide/Settings/DevicesSettings.swift` | Devices tab: banner on/off, style, speakers, Show Banner |
 | `Slide/Display/BrightnessController.swift` | DisplayServices via dlopen, built-in display only |
 | `Slide/HUD/HUDController.swift` | Non-activating panel; the hosting view exists only while the pill shows |
 | `Slide/HUD/PillView.swift` | The pill design and its animations |
