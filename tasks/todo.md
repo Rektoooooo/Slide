@@ -83,3 +83,9 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
   Fixes made after the first capture:
   - preset cards overflowing (an aspect-fill image widened the grid cells; it is now an overlay);
   - the window title read "Untitled".
+
+## App icon (branch design/liquid-glass)
+
+- [x] Concept A refined: 4:1 glass pill with a straight-edged fill (not a toggle), hand-drawn speaker and waves
+      (no SF Symbols in app icons), colour glows behind the glass; Icon Composer `.icon`, compiled by actool
+- [x] Checked as macOS renders it (NSWorkspace) at 512/128/64/32 pt, light and dark; shown in the General footer

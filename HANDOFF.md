@@ -84,7 +84,6 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 
 ## Known open points
 - The minimize threshold slims the pill on change N+1. Change `Level.swift` to `>=` if it should happen on change N.
-- No app icon yet.
 - The pill only shows for brightness changes made with the keys, not for auto-brightness.
 - The brightness keys always control the built-in display. An external monitor stays with BetterDisplay.
 - Release: once tested, run `Scripts/release.sh` (notarized zip + DMG), then create a GitHub release.
@@ -101,6 +100,7 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/Model/AudioOutput.swift` | Speakers / headphones / which AirPods (tested); `DeviceInfo`, `BannerRule` |
 | `Slide/Audio/DeviceBattery.swift` | Battery of Bluetooth audio from `system_profiler -json` (no permission prompt) |
 | `Slide/HUD/DeviceBannerView.swift` | The device banner: Rings or Compact, same glass as the pill |
+| `Slide/AppIcon.icon` | App icon (Icon Composer): glass pill with a hand-drawn speaker over indigo glows |
 | `Slide/Settings/DevicesSettings.swift` | Devices tab: live banner preview (your AirPods' real battery, or a sample), Rings / Compact cards |
 | `Slide/Display/BrightnessController.swift` | DisplayServices via dlopen, built-in display only |
 | `Slide/HUD/HUDController.swift` | Non-activating panel; the hosting view exists only while the pill shows |

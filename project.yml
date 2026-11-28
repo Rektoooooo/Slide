@@ -47,6 +47,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.sebkucera.Slide
         PRODUCT_NAME: Slide
         ENABLE_APP_SANDBOX: NO
+        # Slide/AppIcon.icon (Icon Composer: layered Liquid Glass, light/dark/tinted made by the system).
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   SlideTests:
     type: bundle.unit-test

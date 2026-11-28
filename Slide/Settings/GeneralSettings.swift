@@ -75,10 +75,16 @@ struct GeneralSettings: View {
 
             Section {
                 // The menu bar icon can be hidden, so quitting has to work from here too.
-                LabeledContent("Slide \(version)") {
+                LabeledContent {
                     Button("Quit Slide") { NSApp.terminate(nil) }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(nsImage: NSApp.applicationIconImage)
+                            .resizable()
+                            .frame(width: 22, height: 22)
+                        Text("Slide \(version)").foregroundStyle(.secondary)
+                    }
                 }
-                .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
