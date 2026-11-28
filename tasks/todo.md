@@ -110,3 +110,12 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
       continuous (0.0025 per point, tuned with the user), axis locked per gesture, snappy level; switch in General
 - [x] 52 tests; memory flat (25 MB), 0 % idle CPU
 - [ ] Untested: natural scrolling on, a mouse wheel
+
+## Microphone and Caps Lock pills (branch design/liquid-glass)
+
+- [x] StatusState (labels, symbols, warning), MicMuteStrategy (mute / input volume / unsupported), MicShortcut presets
+- [x] MicrophoneController (default input, listeners), Carbon HotKey (⌃⌥M default), CapsLockMonitor (flagsChanged)
+- [x] Status pill at the bottom (fill sweeps on/off, fixed red mic) and in the island (icon left, state right)
+- [x] Menu bar: crossed-out mic while muted; Indicators settings tab with preview
+- [x] 58 tests; mic and Caps Lock by script, shortcut by the user; memory flat (51 MB), 0 % idle CPU
+- [ ] Island version of the status pills on the built-in screen (only bottom checked this time: lid closed)

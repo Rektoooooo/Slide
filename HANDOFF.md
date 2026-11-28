@@ -69,6 +69,9 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
       captured live; lines up with the real cutout (confirmed by the user, 2026-11-28).
 - [x] Low battery alert (rings and compact, bottom and island) via `--demo-banner low-battery`; thresholds unit-tested.
 - [ ] Low battery alert on a real pair draining past 20 %.
+- [x] Microphone: ⌃⌥M mutes/unmutes with the pill (tested by the user), external mutes show it too, crossed-out
+      mic in the menu bar while muted. Caps Lock pill on/off. Both at the bottom; island captured earlier on the
+      built-in screen only (it falls back to the bottom pill on screens without a cutout).
 - [x] Scroll on the menu bar icon (sideways or up/down, continuous, one trackpad bump at each end); direction and
       sensitivity tuned with the user on the trackpad, natural scrolling off. Untested: natural scrolling on, a mouse wheel.
 - [ ] Device banner with non-Apple Bluetooth headphones (single battery key not seen on real hardware yet).
@@ -114,6 +117,11 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/Model/IslandGeometry.swift` | The camera cutout from the menu bar areas macOS reports, tested |
 | `Slide/HUD/IslandView.swift` | Island mode: a black shape that opens out of the cutout (level wings or banner) |
 | `Slide/Model/ScrollMapper.swift` | Scroll on the menu bar icon: direction, axis lock, sensitivity (tested) |
+| `Slide/Audio/MicrophoneController.swift` | Mutes the default input (device mute, else input volume), watches it |
+| `Slide/Keys/HotKey.swift`, `Slide/Keys/CapsLockMonitor.swift` | Global mute shortcut (Carbon); Caps Lock changes |
+| `Slide/Model/StatusState.swift` | Status pill states, mute strategy, shortcut presets (tested) |
+| `Slide/HUD/StatusPillView.swift` | The Caps Lock / microphone pill at the bottom (the island has its own) |
+| `Slide/Settings/IndicatorsSettings.swift` | Indicators tab: mute shortcut, menu bar mark, Caps Lock pill, preview |
 | `Slide/Settings/DevicesSettings.swift` | Devices tab: live banner preview (your AirPods' real battery, or a sample), Rings / Compact cards |
 | `Slide/Display/BrightnessController.swift` | DisplayServices via dlopen, built-in display only |
 | `Slide/HUD/HUDController.swift` | Non-activating panel; the hosting view exists only while the pill shows |

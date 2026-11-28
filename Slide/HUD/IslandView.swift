@@ -6,6 +6,8 @@ enum IslandContent: Equatable {
     case level(PillState)
     /// The device banner or the low battery alert, below the camera.
     case banner(BannerState)
+    /// Caps Lock or the microphone: icon on the left of the camera, state on the right.
+    case status(StatusState)
 }
 
 enum IslandMetrics {
@@ -49,6 +51,8 @@ struct IslandView: View {
                         IslandLevel(pill: pill, cutout: cutout, showValue: showValue)
                     case let .banner(banner):
                         IslandBanner(banner: banner, layout: bannerLayout, cutout: cutout)
+                    case let .status(status):
+                        IslandStatus(state: status, cutout: cutout)
                     }
                 }
                 .transition(.opacity)
@@ -91,6 +95,32 @@ private struct IslandLevel: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.trailing, 16)
+        }
+        .frame(height: cutout.height)
+    }
+}
+
+/// Caps Lock or the microphone: the icon in the left wing, the state in the right one.
+private struct IslandStatus: View {
+    var state: StatusState
+    var cutout: CGSize
+
+    var body: some View {
+        let color = state.isWarning ? Color.red : Color.white
+        HStack(spacing: 0) {
+            Image(systemName: state.symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(color)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 16)
+            Color.clear.frame(width: cutout.width + 10)
+            Text(state.shortState)
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, 16)
         }
         .frame(height: cutout.height)
     }

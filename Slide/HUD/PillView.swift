@@ -181,11 +181,13 @@ struct LivePillView: View {
     var body: some View {
         Group {
             if let island = model.island {
-                IslandView(content: model.banner.map { .banner($0) } ?? .level(model.pill), isOpen: model.isShown,
+                IslandView(content: model.banner.map { .banner($0) } ?? model.status.map { .status($0) } ?? .level(model.pill),
+                           isOpen: model.isShown,
                            cutout: island.cutout.size, showValue: showValue, bannerLayout: bannerStyle, stretch: stretch)
                     // Springs open out of the cutout; closes quickly, back into it.
                     .animation(model.isShown ? .spring(duration: 0.45, bounce: 0.3) : .smooth(duration: 0.24), value: model.isShown)
                     .animation(.spring(duration: 0.42, bounce: 0.22), value: model.banner == nil)
+                    .animation(.smooth(duration: 0.3), value: model.status)
                     .animation(model.pill.quick ? .snappy(duration: 0.12) : .smooth(duration: 0.25), value: model.pill)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.top, island.topInset)
@@ -212,6 +214,11 @@ struct LivePillView: View {
                         .glassEffectID("hud", in: glassNamespace)
                         .glassEffectTransition(.materialize)
                         .transition(.scale(scale: 0.85).combined(with: .opacity))
+                } else if let status = model.status {
+                    StatusPillView(state: status, style: style)
+                        .glassEffectID("hud", in: glassNamespace)
+                        .glassEffectTransition(.materialize)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
                 } else {
                     PillView(state: model.pill, style: style)
                         .gesture(drag(width: width), isEnabled: clickDrag)
@@ -227,6 +234,7 @@ struct LivePillView: View {
         // Pops in like iOS glass, glides out. HUDController.fadeDuration covers the hide.
         .animation(model.isShown ? .spring(duration: 0.42, bounce: 0.22) : .smooth(duration: 0.25), value: model.isShown)
         .animation(.spring(duration: 0.4, bounce: 0.18), value: model.banner == nil)
+        .animation(.spring(duration: 0.4, bounce: 0.18), value: model.status == nil)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(HUDPanel.padding)
     }

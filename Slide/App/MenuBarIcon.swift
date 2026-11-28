@@ -7,6 +7,12 @@ import Observation
 final class VolumeStatus {
     private(set) var level = 0.0
     private(set) var muted = false
+    /// The default microphone, for the Indicators settings and the menu bar's muted-mic mark.
+    private(set) var mic: MicState?
+
+    func updateMic(_ state: MicState?) {
+        if state != mic { mic = state }
+    }
 
     func update(level: Double, muted: Bool) {
         // Only on a visible change, so the menu bar isn't redrawn for nothing.
@@ -25,26 +31,33 @@ enum MenuBarIcon {
     /// The bar moves in volume steps (1/16): finer changes look the same and would only redraw it.
     static func quantize(_ level: Double) -> Double { (Level.clamp(level) * 16).rounded() / 16 }
 
-    static func image(level: Double, muted: Bool) -> NSImage {
+    static func image(level: Double, muted: Bool, micMuted: Bool = false) -> NSImage {
         let level = quantize(level)
-        let key = "\(level)-\(muted)"
+        let key = "\(level)-\(muted)-\(micMuted)"
         if let cached = cache[key] { return cached }
-        let image = draw(level: level, muted: muted)
+        let image = draw(level: level, muted: muted, micMuted: micMuted)
         cache[key] = image
         return image
     }
 
-    private static func draw(level: Double, muted: Bool) -> NSImage {
-        let size = NSSize(width: 26, height: 16)
+    private static func draw(level: Double, muted: Bool, micMuted: Bool) -> NSImage {
+        // A muted microphone adds a crossed-out mic on the left, so it stays visible while muted (on calls).
+        let micWidth: CGFloat = micMuted ? 13 : 0
+        let size = NSSize(width: 26 + micWidth, height: 16)
         let image = NSImage(size: size, flipped: false) { _ in
             let config = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
+            if micMuted, let mic = NSImage(systemSymbolName: "mic.slash.fill", accessibilityDescription: nil)?
+                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 9.5, weight: .semibold)) {
+                let s = mic.size
+                mic.draw(in: NSRect(x: 0, y: (size.height - s.height) / 2, width: s.width, height: s.height))
+            }
             if let speaker = NSImage(systemSymbolName: muted ? "speaker.slash.fill" : "speaker.fill",
                                      accessibilityDescription: nil)?.withSymbolConfiguration(config) {
                 let s = speaker.size
-                speaker.draw(in: NSRect(x: 0, y: (size.height - s.height) / 2, width: s.width, height: s.height))
+                speaker.draw(in: NSRect(x: micWidth, y: (size.height - s.height) / 2, width: s.width, height: s.height))
             }
             NSColor.black.set()
-            let bar = NSRect(x: 12.5, y: 5, width: 13, height: 6)
+            let bar = NSRect(x: micWidth + 12.5, y: 5, width: 13, height: 6)
             let outline = NSBezierPath(roundedRect: bar.insetBy(dx: 0.6, dy: 0.6), xRadius: 2.4, yRadius: 2.4)
             outline.lineWidth = 1.2
             outline.stroke()
@@ -58,7 +71,8 @@ enum MenuBarIcon {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = muted ? "Slide, muted" : "Slide, volume \(Int(level * 100)) percent"
+        image.accessibilityDescription = (muted ? "Slide, muted" : "Slide, volume \(Int(level * 100)) percent")
+            + (micMuted ? ", microphone muted" : "")
         return image
     }
 }

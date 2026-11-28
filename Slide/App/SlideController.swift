@@ -9,6 +9,11 @@ final class SlideController {
     private let volume = VolumeController()
     private let brightness = BrightnessController()
     private let hud = HUDController()
+    private let mic = MicrophoneController()
+    private let capsLock = CapsLockMonitor()
+    private let micHotKey = HotKey()
+    /// The shortcut currently registered, so a settings change re-registers only when it matters.
+    private var registeredShortcut: MicShortcut?
     private var started = false
     private var batteryTask: Task<Void, Never>?
     private var monitorTask: Task<Void, Never>?
@@ -49,10 +54,60 @@ final class SlideController {
         hud.model.onDrag = { [weak self] fraction in self?.dragged(to: fraction) }
         tap.handler = { [weak self] event, flags in self?.handle(event, flags: flags) ?? false }
 
+        // Microphone: the shortcut toggles it; mutes made elsewhere show the pill too.
+        mic.onExternalChange = { [weak self] state in
+            guard let self else { return }
+            status.updateMic(state)
+            hud.presentStatus(StatusState(kind: .microphone, isActive: state.muted))
+        }
+        mic.start()
+        status.updateMic(mic.state)
+        micHotKey.onPress = { [weak self] in self?.toggleMic() }
+        applyMicShortcut()
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyMicShortcut() }
+        }
+
+        // Caps Lock.
+        capsLock.onChange = { [weak self] on in
+            guard let self, Prefs.capsLockPill, !Prefs.paused else { return }
+            hud.presentStatus(StatusState(kind: .capsLock, isActive: on))
+        }
+        capsLock.start()
+
         // Create the tap only once Accessibility is granted; before that the system refuses it.
         Task { @MainActor [tap] in
             await AccessibilityMonitor.shared.waitUntilTrusted()
             tap.start()
+        }
+    }
+
+    /// Mutes or unmutes the default microphone and shows the pill; for one that can't be muted, says so.
+    func toggleMic() {
+        guard let current = mic.state else { return }
+        guard current.strategy != .unsupported else {
+            hud.presentStatus(StatusState(kind: .microphone, isActive: false, unsupportedDevice: current.name))
+            return
+        }
+        guard let state = mic.toggle() else { return }
+        status.updateMic(state)
+        hud.presentStatus(StatusState(kind: .microphone, isActive: state.muted))
+    }
+
+    /// Shows a status pill as it would look, for the Indicators settings.
+    func previewStatus(_ state: StatusState) {
+        hud.presentStatus(state)
+    }
+
+    /// Registers the mute shortcut the settings ask for, or none.
+    private func applyMicShortcut() {
+        let wanted: MicShortcut? = Prefs.micShortcutEnabled ? Prefs.micShortcut : nil
+        guard wanted != registeredShortcut else { return }
+        registeredShortcut = wanted
+        if let wanted {
+            micHotKey.register(keyCode: wanted.keyCode, modifiers: wanted.carbonModifiers)
+        } else {
+            micHotKey.unregister()
         }
     }
 

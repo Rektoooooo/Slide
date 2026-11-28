@@ -84,6 +84,17 @@ One Release build failed transiently right after a test run that shared the same
 copied the broken app anyway, and Slide failed to launch.
 **Rule:** install only when the output says `BUILD SUCCEEDED` and `codesign --verify` passes.
 
+## Colour on Liquid Glass (2026-11-28)
+Content inside a `.glassEffect` gets the glass's vibrancy, which washed the system red out to pale pink on the
+white-filled pill.
+**Rule:** for a colour that must stay true, use a fixed `Color(red:green:blue:)` and `.compositingGroup()` the view.
+
+## Check which screen is active before testing the island (2026-11-28)
+The HUD goes to the screen with the pointer. With the lid closed, only external displays without a cutout were
+connected, so the island correctly fell back to the bottom pill, which at first looked like a bug.
+**Rule:** check `NSScreen.screens` (my `screengeo` tool) before calling the island broken. Read the panel's frame
+from the window list to see where the HUD actually went.
+
 ## Restoring settings after a scripted test (2026-11-28)
 `defaults import` merges keys; it does not replace the domain. Keys written during the test survive it.
 **Rule:** `defaults export` first. Afterwards, `defaults delete` every key the test wrote that the backup doesn't

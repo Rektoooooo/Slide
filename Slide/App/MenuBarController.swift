@@ -19,6 +19,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         settingObservation = Self.observeSetting { [weak self] in self?.update() }
         update()
         trackStatus()
+        // Settings such as "show the muted mic" change the drawing without changing the volume.
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.render() }
+        }
         startScrollMonitors()
     }
 
@@ -114,7 +118,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func render() {
         let status = SlideController.shared.status
-        item?.button?.image = MenuBarIcon.image(level: status.level, muted: status.muted)
+        let micMuted = Prefs.micInMenuBar && status.mic?.muted == true
+        item?.button?.image = MenuBarIcon.image(level: status.level, muted: status.muted, micMuted: micMuted)
     }
 
     /// Redraws the icon whenever the volume moves by a step or the mute changes.
@@ -123,6 +128,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         withObservationTracking {
             _ = status.level
             _ = status.muted
+            _ = status.mic
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.render()

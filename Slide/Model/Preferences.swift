@@ -24,6 +24,10 @@ enum PrefKey {
     static let position = "position"
     static let scrollOnIcon = "scrollOnIcon"
     static let haptics = "haptics"
+    static let capsLockPill = "capsLockPill"
+    static let micShortcutEnabled = "micShortcutEnabled"
+    static let micShortcut = "micShortcut"
+    static let micInMenuBar = "micInMenuBar"
 }
 
 /// Which Liquid Glass the pill's track uses.
@@ -70,6 +74,10 @@ enum PrefDefault {
     static let position = HUDPosition.bottom
     static let scrollOnIcon = true
     static let haptics = true
+    static let capsLockPill = true
+    static let micShortcutEnabled = true
+    static let micShortcut = MicShortcut.controlOptionM
+    static let micInMenuBar = true
 }
 
 /// Reads settings outside SwiftUI (the key handler and the panel).
@@ -94,6 +102,10 @@ enum Prefs {
             PrefKey.position: PrefDefault.position.rawValue,
             PrefKey.scrollOnIcon: PrefDefault.scrollOnIcon,
             PrefKey.haptics: PrefDefault.haptics,
+            PrefKey.capsLockPill: PrefDefault.capsLockPill,
+            PrefKey.micShortcutEnabled: PrefDefault.micShortcutEnabled,
+            PrefKey.micShortcut: PrefDefault.micShortcut.rawValue,
+            PrefKey.micInMenuBar: PrefDefault.micInMenuBar,
         ])
     }
 
@@ -107,6 +119,12 @@ enum Prefs {
     static var lowBatteryAlert: Bool { UserDefaults.standard.bool(forKey: PrefKey.lowBatteryAlert) }
     static var scrollOnIcon: Bool { UserDefaults.standard.bool(forKey: PrefKey.scrollOnIcon) }
     static var haptics: Bool { UserDefaults.standard.bool(forKey: PrefKey.haptics) }
+    static var capsLockPill: Bool { UserDefaults.standard.bool(forKey: PrefKey.capsLockPill) }
+    static var micShortcutEnabled: Bool { UserDefaults.standard.bool(forKey: PrefKey.micShortcutEnabled) }
+    static var micInMenuBar: Bool { UserDefaults.standard.bool(forKey: PrefKey.micInMenuBar) }
+    static var micShortcut: MicShortcut {
+        MicShortcut(rawValue: UserDefaults.standard.string(forKey: PrefKey.micShortcut) ?? "") ?? PrefDefault.micShortcut
+    }
     static var position: HUDPosition {
         HUDPosition(rawValue: UserDefaults.standard.string(forKey: PrefKey.position) ?? "") ?? PrefDefault.position
     }

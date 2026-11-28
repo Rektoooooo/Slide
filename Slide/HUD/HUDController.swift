@@ -16,6 +16,8 @@ final class HUDModel {
     private(set) var pill = PillState(kind: .volume, level: 0)
     /// Set while the device banner shows instead of the pill; a volume or brightness change replaces it.
     private(set) var banner: BannerState?
+    /// Set while a status pill (Caps Lock, microphone) shows; a volume or brightness change replaces it.
+    private(set) var status: StatusState?
     /// Set for a showing in island mode, on a screen with a camera cutout; nil for the bottom pill.
     var island: IslandGeometry?
     var isShown = false
@@ -45,6 +47,7 @@ final class HUDModel {
         }
         pill = PillState(kind: kind, level: level, muted: muted, output: output, minimized: minimized, bounce: bounce, quick: quick)
         banner = nil
+        status = nil
         if let hit {
             bandDirection = hit
             bandPulse += 1
@@ -53,6 +56,12 @@ final class HUDModel {
 
     func showBanner(_ device: DeviceInfo, battery: DeviceBattery? = nil, lowBattery: Bool = false) {
         banner = BannerState(device: device, battery: battery, isLowBattery: lowBattery)
+        status = nil
+    }
+
+    func showStatus(_ state: StatusState) {
+        status = state
+        banner = nil
     }
 
     /// Fills in the battery, if the banner still shows that device.
@@ -66,6 +75,7 @@ final class HUDModel {
         counter.reset()
         pill.minimized = false
         banner = nil
+        status = nil
     }
 
     func dragChanged(fraction: Double) {
@@ -140,6 +150,12 @@ final class HUDController {
         model.showBanner(device, battery: battery, lowBattery: lowBattery)
         holdsBanner = true
         show(hideAfter: lowBattery ? Self.alertDelay : Self.bannerDelay)
+    }
+
+    /// A status pill (Caps Lock, microphone), for as long as a volume pill.
+    func presentStatus(_ state: StatusState) {
+        model.showStatus(state)
+        show(hideAfter: Self.idleDelay)
     }
 
     func updateBattery(_ battery: DeviceBattery, for address: String) {
