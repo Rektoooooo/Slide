@@ -134,5 +134,5 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
       force-push, so the old repo is now private `Slide-archive` and `Slide` is a fresh repo; local backup
       ~/Developer/Slide-history-backup.bundle
 - [x] Notarized and stapled DMG (Gatekeeper accepts a quarantined copy); repo public; release v1.0.0 at fad9ca3
-- [ ] User: download the DMG in a browser and open it (the only real Gatekeeper test)
+- [x] User: downloaded the DMG in a browser; it opens cleanly (confirmed 2026-11-28)
 - [ ] README screenshots at 2x and the island, on the built-in screen
