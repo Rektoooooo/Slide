@@ -10,7 +10,7 @@ enum SnapshotRenderer {
 
     private static let cases: [(PillState, PillStyle)] = [
         (PillState(kind: .volume, level: 0.43), PillStyle()),
-        (PillState(kind: .volume, level: 0.45, headphones: true), PillStyle(showValue: false)),
+        (PillState(kind: .volume, level: 0.45, output: .airPods(.proGen3)), PillStyle(showValue: false)),
         (PillState(kind: .brightness, level: 0.70), PillStyle()),
         (PillState(kind: .volume, level: 0.43, muted: true), PillStyle()),
         (PillState(kind: .volume, level: 0.43, minimized: true), PillStyle()),

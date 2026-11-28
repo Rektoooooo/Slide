@@ -4,7 +4,15 @@ import CoreAudio
 struct VolumeState: Equatable, Sendable {
     var level: Double
     var muted: Bool
-    var headphones: Bool
+    var output: AudioOutput
+}
+
+/// What doesn't change while a device stays the default output, read once when Slide attaches to it.
+private struct DeviceIdentity {
+    var transport: UInt32?
+    var terminalTypes: [UInt32]
+    var modelUID: String?
+    var name: String?
 }
 
 /// Reads and writes the default output device's volume and mute, and reports changes made elsewhere (Control
@@ -15,6 +23,7 @@ final class VolumeController {
     var onExternalChange: ((VolumeState) -> Void)?
 
     private var deviceID = AudioObjectID(kAudioObjectUnknown)
+    private var identity = DeviceIdentity(terminalTypes: [])
     private var deviceListeners: [(address: AudioObjectPropertyAddress, block: AudioObjectPropertyListenerBlock)] = []
     private var systemListener: AudioObjectPropertyListenerBlock?
     /// The last state we saw or wrote; a listener callback that matches it is our own echo.
@@ -25,8 +34,6 @@ final class VolumeController {
     private static let dataSourceSelector = UInt32(kAudioDevicePropertyDataSource)
     private static let transportSelector = UInt32(kAudioDevicePropertyTransportType)
     private static let defaultDeviceSelector = UInt32(kAudioHardwarePropertyDefaultOutputDevice)
-    /// 'hdpn': the built-in output's data source when headphones are plugged in.
-    private static let headphonesDataSource: UInt32 = 0x6864_706E
 
     func start() {
         var address = Self.address(Self.defaultDeviceSelector, scope: UInt32(kAudioObjectPropertyScopeGlobal))
@@ -49,7 +56,7 @@ final class VolumeController {
 
     func readState() -> VolumeState? {
         guard let level = getFloat(Self.volumeSelector) else { return nil }
-        return VolumeState(level: Double(level), muted: getMuted(), headphones: isHeadphones())
+        return VolumeState(level: Double(level), muted: getMuted(), output: currentOutput())
     }
 
     func setLevel(_ level: Double) {
@@ -93,15 +100,41 @@ final class VolumeController {
 
     private func getMuted() -> Bool { (getUInt32(Self.muteSelector) ?? 0) != 0 }
 
-    /// Headphones: the built-in jack reports 'hdpn'; Bluetooth and USB outputs are treated as headphones too.
-    private func isHeadphones() -> Bool {
-        if getUInt32(Self.dataSourceSelector) == Self.headphonesDataSource { return true }
-        switch getUInt32(Self.transportSelector, scope: UInt32(kAudioObjectPropertyScopeGlobal)) {
-        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE, kAudioDeviceTransportTypeUSB:
-            return true
-        default:
-            return false
-        }
+    /// Speakers, headphones or which AirPods. The data source is read live: plugging into the jack switches it.
+    private func currentOutput() -> AudioOutput {
+        AudioOutput.classify(transport: identity.transport, dataSource: getUInt32(Self.dataSourceSelector),
+                             terminalTypes: identity.terminalTypes, modelUID: identity.modelUID, name: identity.name)
+    }
+
+    private func readIdentity(of id: AudioObjectID) -> DeviceIdentity {
+        DeviceIdentity(
+            transport: getUInt32(Self.transportSelector, scope: UInt32(kAudioObjectPropertyScopeGlobal)),
+            terminalTypes: outputStreams(of: id).compactMap { stream in
+                var address = Self.address(UInt32(kAudioStreamPropertyTerminalType), scope: UInt32(kAudioObjectPropertyScopeGlobal))
+                var value: UInt32 = 0
+                var size = UInt32(MemoryLayout<UInt32>.size)
+                return AudioObjectGetPropertyData(stream, &address, 0, nil, &size, &value) == noErr ? value : nil
+            },
+            modelUID: getString(id, UInt32(kAudioDevicePropertyModelUID)),
+            name: getString(id, UInt32(kAudioObjectPropertyName)))
+    }
+
+    private func outputStreams(of id: AudioObjectID) -> [AudioObjectID] {
+        var address = Self.address(UInt32(kAudioDevicePropertyStreams))
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr, size > 0 else { return [] }
+        var streams = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &streams) == noErr else { return [] }
+        return streams
+    }
+
+    private func getString(_ id: AudioObjectID, _ selector: UInt32) -> String? {
+        var address = Self.address(selector, scope: UInt32(kAudioObjectPropertyScopeGlobal))
+        guard AudioObjectHasProperty(id, &address) else { return nil }
+        var value: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &value) == noErr, let value else { return nil }
+        return value.takeRetainedValue() as String
     }
 
     // MARK: Listeners
@@ -127,9 +160,11 @@ final class VolumeController {
         guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &id) == noErr,
               id != kAudioObjectUnknown else {
             deviceID = AudioObjectID(kAudioObjectUnknown)
+            identity = DeviceIdentity(terminalTypes: [])
             return
         }
         deviceID = id
+        identity = readIdentity(of: id)
         for selector in [Self.volumeSelector, Self.muteSelector, Self.dataSourceSelector] {
             var watched = Self.address(selector)
             guard AudioObjectHasProperty(id, &watched) else { continue }

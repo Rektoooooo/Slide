@@ -92,13 +92,17 @@ struct MinimizeCounter: Equatable, Sendable {
 
 /// Which SF Symbol the pill shows.
 enum PillIcon {
-    static func symbol(kind: HUDKind, level: Double, muted: Bool, headphones: Bool) -> String {
+    static func symbol(kind: HUDKind, level: Double, muted: Bool, output: AudioOutput) -> String {
         switch kind {
         case .brightness:
             return level < 0.5 ? "sun.min.fill" : "sun.max.fill"
         case .volume:
             if muted { return "speaker.slash.fill" }
-            if headphones { return "headphones" }
+            switch output {
+            case let .airPods(model): return model.symbol
+            case .headphones: return "headphones"
+            case .speakers: break
+            }
             if level <= 0 { return "speaker.fill" }
             if level < 1.0 / 3 { return "speaker.wave.1.fill" }
             if level < 2.0 / 3 { return "speaker.wave.2.fill" }

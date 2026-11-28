@@ -61,7 +61,10 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
       `osascript -e 'output volume of (get volume settings)'` follows the pill.
 - [ ] Option+Shift+volume moves in quarter steps. Option alone passes through and opens Sound settings, as in macOS.
 - [ ] Volume up while muted unmutes. Presses past 0 or 100 rubber-band.
-- [ ] AirPods or headphones show the headphones icon.
+- [x] AirPods show their own glyph (AirPods Pro 3 checked live: model UID `2027 4c`, `airpods.pro.gen3`).
+- [ ] Other headphones show the headphones icon; switching back to the speakers shows speaker waves.
+- [x] Menu bar icon follows the volume and mute; Show in menu bar hides it. Hidden, Slide keeps working and
+      relaunching opens Settings.
 - [ ] Brightness keys change the built-in screen and show the sun pill.
 - [ ] The Control Center volume slider also shows the pill.
 - [ ] Settings: show value, bordered, contrast, size, minimize after N, click & drag, launch at login, Pause.
@@ -86,10 +89,13 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 ## Map of the code
 | File | Role |
 |---|---|
-| `Slide/App/SlideApp.swift` | `@main`, `--snapshot`, MenuBarExtra; relaunching opens Settings |
-| `Slide/App/SlideController.swift` | Keys → controllers → HUD, plus the pass-through rules |
+| `Slide/App/SlideApp.swift` | `@main` (plain AppKit), `--snapshot`; relaunching opens Settings |
+| `Slide/App/SlideController.swift` | Keys → controllers → HUD, plus the pass-through rules; `VolumeStatus` for the menu bar |
+| `Slide/App/MenuBarController.swift` | `NSStatusItem` with the live icon and the menu; added or removed by Show in menu bar |
+| `Slide/App/MenuBarIcon.swift` | The speaker-and-bar template icon, drawn per volume step |
 | `Slide/Keys/MediaKeyTap.swift` | CGEventTap on NSSystemDefined, Accessibility monitor |
-| `Slide/Audio/VolumeController.swift` | CoreAudio volume, mute, headphones, change listeners |
+| `Slide/Audio/VolumeController.swift` | CoreAudio volume, mute, device identity, change listeners |
+| `Slide/Model/AudioOutput.swift` | Speakers / headphones / which AirPods, from CoreAudio's properties (tested) |
 | `Slide/Display/BrightnessController.swift` | DisplayServices via dlopen, built-in display only |
 | `Slide/HUD/HUDController.swift` | Non-activating panel; the hosting view exists only while the pill shows |
 | `Slide/HUD/PillView.swift` | The pill design and its animations |
@@ -100,4 +106,4 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/Settings/AppearanceSettings.swift` | Live preview, preset cards, Customize |
 | `Slide/Settings/PreviewStage.swift` | Preview backgrounds; reads the bottom-centre crop of the wallpaper |
 | `Slide/Settings/GeneralSettings.swift` | Startup, keys, pill behaviour, Accessibility |
-| `SlideTests/LevelTests.swift`, `SlideTests/PresetTests.swift` | Swift Testing suites |
+| `SlideTests/LevelTests.swift`, `PresetTests.swift`, `AudioOutputTests.swift` | Swift Testing suites |

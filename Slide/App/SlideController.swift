@@ -11,15 +11,23 @@ final class SlideController {
     private let hud = HUDController()
     private var started = false
 
+    /// The volume for the menu bar icon.
+    let status = VolumeStatus()
+
     func start() {
         guard !started else { return }
         started = true
         Prefs.register()
 
         volume.onExternalChange = { [weak self] state in
-            self?.hud.present(kind: .volume, level: state.level, muted: state.muted, headphones: state.headphones)
+            guard let self else { return }
+            status.update(level: state.level, muted: state.muted)
+            // While paused, macOS shows its own pop-up for the change; the menu bar icon still follows.
+            guard !Prefs.paused else { return }
+            hud.present(kind: .volume, level: state.level, muted: state.muted, output: state.output)
         }
         volume.start()
+        if let state = volume.readState() { status.update(level: state.level, muted: state.muted) }
 
         hud.model.onDrag = { [weak self] fraction in self?.dragged(to: fraction) }
         tap.handler = { [weak self] event, flags in self?.handle(event, flags: flags) ?? false }
@@ -34,7 +42,7 @@ final class SlideController {
     /// Shows the pill at the current volume, for trying a look from Settings. Doesn't count towards Minimize.
     func showOnScreen() {
         guard let state = volume.readState() else { return }
-        hud.present(kind: .volume, level: state.level, muted: state.muted, headphones: state.headphones, countsAsChange: false)
+        hud.present(kind: .volume, level: state.level, muted: state.muted, output: state.output, countsAsChange: false)
     }
 
     /// Returns true when the key was handled (and should be swallowed).
@@ -74,7 +82,8 @@ final class SlideController {
                 volume.setMuted(false)
             }
         }
-        hud.present(kind: .volume, level: level, muted: muted, headphones: state.headphones, hit: hit)
+        status.update(level: level, muted: muted)
+        hud.present(kind: .volume, level: level, muted: muted, output: state.output, hit: hit)
     }
 
     private func adjustBrightness(_ key: MediaKey, from current: Double, fine: Bool) {
@@ -82,7 +91,7 @@ final class SlideController {
         let hit = RubberBand.triggers(level: current, direction: direction) ? direction : nil
         let level = Level.step(current, direction, fine: fine)
         brightness.setLevel(level)
-        hud.present(kind: .brightness, level: level, muted: false, headphones: false, hit: hit)
+        hud.present(kind: .brightness, level: level, muted: false, output: .speakers, hit: hit)
     }
 
     /// Click & drag on the pill sets the level of whatever it is showing.
@@ -92,10 +101,11 @@ final class SlideController {
             guard let state = volume.readState() else { return }
             volume.setLevel(fraction)
             if state.muted && fraction > 0 { volume.setMuted(false) }
-            hud.present(kind: .volume, level: fraction, muted: state.muted && fraction == 0, headphones: state.headphones, countsAsChange: false)
+            status.update(level: fraction, muted: state.muted && fraction == 0)
+            hud.present(kind: .volume, level: fraction, muted: state.muted && fraction == 0, output: state.output, countsAsChange: false)
         case .brightness:
             brightness.setLevel(fraction)
-            hud.present(kind: .brightness, level: fraction, muted: false, headphones: false, countsAsChange: false)
+            hud.present(kind: .brightness, level: fraction, muted: false, output: .speakers, countsAsChange: false)
         }
     }
 }

@@ -16,13 +16,13 @@ final class HUDModel {
     @ObservationIgnored var onDrag: ((Double) -> Void)?
     @ObservationIgnored var onDragEnd: (() -> Void)?
 
-    func apply(kind: HUDKind, level: Double, muted: Bool, headphones: Bool, hit: Direction?, countsAsChange: Bool) {
+    func apply(kind: HUDKind, level: Double, muted: Bool, output: AudioOutput, hit: Direction?, countsAsChange: Bool) {
         if countsAsChange {
             counter.threshold = Prefs.minimizeAfter
             counter.registerChange()
         }
         let minimized = Prefs.minimize && counter.isMinimized && !isDragging
-        pill = PillState(kind: kind, level: level, muted: muted, headphones: headphones, minimized: minimized)
+        pill = PillState(kind: kind, level: level, muted: muted, output: output, minimized: minimized)
         if let hit {
             bandDirection = hit
             bandPulse += 1
@@ -80,14 +80,15 @@ final class HUDController {
     private static let idleDelay: Duration = .milliseconds(1500)
     /// A little longer than LivePillView's hide animation, so the teardown never cuts it off.
     private static let fadeDuration: Duration = .milliseconds(300)
-    private static let bottomMargin: CGFloat = 24
+    /// Gap between the pill and the bottom of the visible screen area (above the Dock). The settings preview uses it too.
+    static let bottomMargin: CGFloat = 24
 
     init() {
         model.onDragEnd = { [weak self] in self?.scheduleHide() }
     }
 
-    func present(kind: HUDKind, level: Double, muted: Bool, headphones: Bool, hit: Direction? = nil, countsAsChange: Bool = true) {
-        model.apply(kind: kind, level: level, muted: muted, headphones: headphones, hit: hit, countsAsChange: countsAsChange)
+    func present(kind: HUDKind, level: Double, muted: Bool, output: AudioOutput, hit: Direction? = nil, countsAsChange: Bool = true) {
+        model.apply(kind: kind, level: level, muted: muted, output: output, hit: hit, countsAsChange: countsAsChange)
         hideTask?.cancel()
         teardownTask?.cancel()
         let panel = self.panel ?? HUDPanel()

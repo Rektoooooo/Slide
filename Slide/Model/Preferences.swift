@@ -16,6 +16,7 @@ enum PrefKey {
     static let settingsTab = "settingsTab"
     /// The settings preview's background (wallpaper, light, dark).
     static let previewBackdrop = "previewBackdrop"
+    static let showMenuBarIcon = "showMenuBarIcon"
 }
 
 /// Which Liquid Glass the pill's track uses.
@@ -38,6 +39,7 @@ enum PrefDefault {
     static let size = 1.0
     static let brightnessHUD = true
     static let glass = GlassStyle.regular
+    static let showMenuBarIcon = true
 }
 
 /// Reads settings outside SwiftUI (the key handler and the panel).
@@ -54,6 +56,7 @@ enum Prefs {
             PrefKey.size: PrefDefault.size,
             PrefKey.brightnessHUD: PrefDefault.brightnessHUD,
             PrefKey.glass: PrefDefault.glass.rawValue,
+            PrefKey.showMenuBarIcon: PrefDefault.showMenuBarIcon,
         ])
     }
 

@@ -2,13 +2,14 @@ import SwiftUI
 
 /// What the main preview shows.
 private enum PreviewKind: String, CaseIterable, Identifiable {
-    case volume, headphones, muted, brightness
+    case volume, airPods, headphones, muted, brightness
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .volume: "Volume"
+        case .airPods: "AirPods"
         case .headphones: "Headphones"
         case .muted: "Muted"
         case .brightness: "Brightness"
@@ -18,6 +19,7 @@ private enum PreviewKind: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .volume: "speaker.wave.2.fill"
+        case .airPods: "airpods.pro"
         case .headphones: "headphones"
         case .muted: "speaker.slash.fill"
         case .brightness: "sun.max.fill"
@@ -27,7 +29,8 @@ private enum PreviewKind: String, CaseIterable, Identifiable {
     func state(level: Double) -> PillState {
         switch self {
         case .volume: PillState(kind: .volume, level: level)
-        case .headphones: PillState(kind: .volume, level: level, headphones: true)
+        case .airPods: PillState(kind: .volume, level: level, output: .airPods(.pro))
+        case .headphones: PillState(kind: .volume, level: level, output: .headphones)
         case .muted: PillState(kind: .volume, level: level, muted: true)
         case .brightness: PillState(kind: .brightness, level: level)
         }
@@ -45,7 +48,8 @@ struct AppearanceSettings: View {
     @State private var previewKind = PreviewKind.volume
     @State private var previewLevel = 0.55
     @AppStorage(PrefKey.previewBackdrop) private var backdrop = StageBackdrop.wallpaper
-    @State private var wallpaper: CGImage?
+    @State private var wallpaper: WallpaperCrop?
+    @State private var pillBottom = HUDController.bottomMargin
 
     private var look: PillLook {
         PillLook(glass: glass, contrast: contrast, bordered: bordered, showValue: showValue)
@@ -58,7 +62,8 @@ struct AppearanceSettings: View {
     var body: some View {
         Form {
             Section {
-                PreviewStage(backdrop: backdrop, wallpaper: wallpaper, state: previewKind.state(level: previewLevel),
+                PreviewStage(backdrop: backdrop, wallpaper: wallpaper, pillBottom: pillBottom,
+                             state: previewKind.state(level: previewLevel),
                              style: style(size: size, interactive: true)) { previewLevel = $0 }
                 HStack {
                     Picker("Preview", selection: $previewKind) {
@@ -86,7 +91,7 @@ struct AppearanceSettings: View {
             }
 
             Section("Style") {
-                PresetGrid(current: look, backdrop: backdrop, wallpaper: wallpaper)
+                PresetGrid(current: look, backdrop: backdrop, wallpaper: wallpaper, pillBottom: pillBottom)
             }
 
             Section("Customize") {
@@ -121,7 +126,10 @@ struct AppearanceSettings: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(width: 500)
         .animation(.smooth(duration: 0.3), value: look)
-        .task { wallpaper = await Wallpaper.bottomCentre(crop: CGSize(width: 480, height: 124)) }
+        .task {
+            pillBottom = ScreenGeometry.pillBottom
+            wallpaper = await Wallpaper.bottomCentre(crop: CGSize(width: 480, height: PreviewStage.height))
+        }
     }
 }
 
@@ -130,7 +138,8 @@ struct AppearanceSettings: View {
 private struct PresetGrid: View {
     var current: PillLook
     var backdrop: StageBackdrop
-    var wallpaper: CGImage?
+    var wallpaper: WallpaperCrop?
+    var pillBottom: CGFloat
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
 
@@ -142,12 +151,13 @@ private struct PresetGrid: View {
                     withAnimation(.smooth(duration: 0.3)) { preset.apply(to: .standard) }
                 } label: {
                     PresetCard(title: preset.title, look: preset.look, isSelected: selected == preset,
-                               backdrop: backdrop, wallpaper: wallpaper)
+                               backdrop: backdrop, wallpaper: wallpaper, pillBottom: pillBottom)
                 }
                 .buttonStyle(.plain)
             }
             if selected == nil {
-                PresetCard(title: "Custom", look: current, isSelected: true, backdrop: backdrop, wallpaper: wallpaper)
+                PresetCard(title: "Custom", look: current, isSelected: true, backdrop: backdrop, wallpaper: wallpaper,
+                           pillBottom: pillBottom)
             }
         }
         .padding(.vertical, 4)
@@ -159,9 +169,13 @@ private struct PresetCard: View {
     var look: PillLook
     var isSelected: Bool
     var backdrop: StageBackdrop
-    var wallpaper: CGImage?
+    var wallpaper: WallpaperCrop?
+    var pillBottom: CGFloat
 
     @State private var isHovered = false
+
+    /// A card is the preview stage at this scale: the same spot of the wallpaper, the pill at the same height.
+    private static let scale: CGFloat = 0.55
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -170,12 +184,13 @@ private struct PresetCard: View {
             Color.clear
                 .frame(height: 52)
                 .frame(maxWidth: .infinity)
-                .overlay { StageBackground(backdrop: backdrop, wallpaper: wallpaper) }
-                .overlay {
+                .overlay(alignment: .bottom) { StageBackground(backdrop: backdrop, wallpaper: wallpaper, scale: Self.scale) }
+                .overlay(alignment: .bottom) {
                     PillView(
                         state: PillState(kind: .volume, level: 0.55),
                         style: PillStyle(showValue: look.showValue, bordered: look.bordered, contrast: look.contrast,
-                                         size: 0.55, glass: look.glass))
+                                         size: Self.scale, glass: look.glass))
+                        .padding(.bottom, pillBottom * Self.scale)
                 }
                 .clipShape(shape)
             .overlay {

@@ -21,6 +21,24 @@ An `.aspectRatio(contentMode: .fill)` image inside a grid cell widens the cell p
 overlapped and spilled outside their section that way.
 **Rule:** give the cell its size with `Color.clear.frame(...)`, add the image with `.overlay`, then clip.
 
+## Menu bar items on macOS 27 (2026-11-28)
+- **Hiding.** `MenuBarExtra(isInserted:)` didn't hide the item, either when changed or at launch. It did write
+  `NSStatusItem VisibleCC Item-0 = 0`, and later items named Item-0 then stayed hidden.
+  **Rule:** use an AppKit `NSStatusItem`, and hide it by removing it with `removeStatusItem`. If a test left a
+  `VisibleCC` key behind, delete it.
+- **Position.** The system remembers an item's position by its autosave name. A new name starts at the far left,
+  and on a full menu bar that's under the notch, where it's invisible.
+  **Rule:** keep the default name, `Item-0`.
+- **Checking.** Items aren't windows here (`MenuBarAgent` draws the bar). **Rule:** check them with
+  `screencapture -R` of the menu bar strip.
+
+## Preview positioning (2026-11-28)
+A preview that centres the pill misplaces the wallpaper around it. Scaling the whole strip down for the cards pulled
+a band that sits 115 pt up the screen right next to the mini pill.
+**Rule:** draw previews as scaled copies of the real geometry: wallpaper anchored to the bottom, and the pill at
+`ScreenGeometry.pillBottom × scale`. Before calling a preview wrong, compare it with a capture of the real desktop
+(`screencapture -l <Wallpaper window>`).
+
 ## Restoring settings after a scripted test (2026-11-28)
 `defaults import` merges keys; it does not replace the domain. Keys written during the test survive it.
 **Rule:** `defaults export` first. Afterwards, `defaults delete` every key the test wrote that the backup doesn't

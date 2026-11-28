@@ -96,13 +96,16 @@ struct LevelTests {
     // MARK: Icons
 
     @Test func iconsFollowStateAndLevel() {
-        #expect(PillIcon.symbol(kind: .volume, level: 0.5, muted: true, headphones: true) == "speaker.slash.fill")
-        #expect(PillIcon.symbol(kind: .volume, level: 0.5, muted: false, headphones: true) == "headphones")
-        #expect(PillIcon.symbol(kind: .volume, level: 0, muted: false, headphones: false) == "speaker.fill")
-        #expect(PillIcon.symbol(kind: .volume, level: 0.2, muted: false, headphones: false) == "speaker.wave.1.fill")
-        #expect(PillIcon.symbol(kind: .volume, level: 0.5, muted: false, headphones: false) == "speaker.wave.2.fill")
-        #expect(PillIcon.symbol(kind: .volume, level: 0.9, muted: false, headphones: false) == "speaker.wave.3.fill")
-        #expect(PillIcon.symbol(kind: .brightness, level: 0.2, muted: false, headphones: false) == "sun.min.fill")
-        #expect(PillIcon.symbol(kind: .brightness, level: 0.7, muted: false, headphones: false) == "sun.max.fill")
+        #expect(PillIcon.symbol(kind: .volume, level: 0.5, muted: true, output: .headphones) == "speaker.slash.fill")
+        #expect(PillIcon.symbol(kind: .volume, level: 0.5, muted: true, output: .airPods(.pro)) == "speaker.slash.fill")
+        #expect(PillIcon.symbol(kind: .volume, level: 0.5, muted: false, output: .headphones) == "headphones")
+        #expect(PillIcon.symbol(kind: .volume, level: 0.5, muted: false, output: .airPods(.proGen3)) == "airpods.pro.gen3")
+        #expect(PillIcon.symbol(kind: .volume, level: 0.5, muted: false, output: .airPods(.max)) == "airpods.max")
+        #expect(PillIcon.symbol(kind: .volume, level: 0, muted: false, output: .speakers) == "speaker.fill")
+        #expect(PillIcon.symbol(kind: .volume, level: 0.2, muted: false, output: .speakers) == "speaker.wave.1.fill")
+        #expect(PillIcon.symbol(kind: .volume, level: 0.5, muted: false, output: .speakers) == "speaker.wave.2.fill")
+        #expect(PillIcon.symbol(kind: .volume, level: 0.9, muted: false, output: .speakers) == "speaker.wave.3.fill")
+        #expect(PillIcon.symbol(kind: .brightness, level: 0.2, muted: false, output: .airPods(.pro)) == "sun.min.fill")
+        #expect(PillIcon.symbol(kind: .brightness, level: 0.7, muted: false, output: .speakers) == "sun.max.fill")
     }
 }

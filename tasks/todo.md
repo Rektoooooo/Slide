@@ -37,6 +37,16 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
       tabs and the view state, cancels tasks, and rebuilds without crashing
 - [ ] User: click presets, drag preview, Show on Screen, Glass picker, tab switching, memory after closing
 
+## Preview fix, menu bar icon, device icons (branch design/liquid-glass)
+
+- [x] Preview pill at its real height; cards are 0.55× copies anchored to the bottom; sharper wallpaper crop
+- [x] AudioOutput: speakers / headphones / AirPods model from transport, data source, terminal type, model UID,
+      name. 10 tests; AirPods Pro 3 checked live
+- [x] Live menu bar icon (speaker + bar), AppKit NSStatusItem; Show in menu bar; Quit in General
+- [x] Pause no longer shows the pill for external changes; the menu bar icon still follows
+- [x] Checked: menu bar at 20/75/muted, hide/relaunch/show, Pause, memory flat (56 MB with Settings open)
+- [ ] User: headphones other than AirPods, switching back to speakers, the menu's Pause checkmark
+
 ## Review
 
 - 2026-11-28: built and unit-tested (12 tests); snapshot tuned to the references; installed once on the old Mac.

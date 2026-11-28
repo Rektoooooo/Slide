@@ -12,7 +12,7 @@ struct PillState: Equatable {
     var kind: HUDKind
     var level: Double
     var muted = false
-    var headphones = false
+    var output = AudioOutput.speakers
     var minimized = false
 
     /// A muted speaker shows an empty pill.
@@ -54,7 +54,7 @@ struct PillView: View {
         let height = (state.minimized ? PillMetrics.slimHeight : PillMetrics.height) * style.size
         let shape = Capsule(style: .continuous)
         let level = state.displayLevel
-        let symbol = PillIcon.symbol(kind: state.kind, level: level, muted: state.muted, headphones: state.headphones)
+        let symbol = PillIcon.symbol(kind: state.kind, level: level, muted: state.muted, output: state.output)
 
         ZStack(alignment: .leading) {
             backdropView(width: width, height: height)

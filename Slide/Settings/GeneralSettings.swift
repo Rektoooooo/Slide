@@ -8,6 +8,7 @@ struct GeneralSettings: View {
     @AppStorage(PrefKey.clickDrag) private var clickDrag = PrefDefault.clickDrag
     @AppStorage(PrefKey.minimize) private var minimize = PrefDefault.minimize
     @AppStorage(PrefKey.minimizeAfter) private var minimizeAfter = PrefDefault.minimizeAfter
+    @AppStorage(PrefKey.showMenuBarIcon) private var showMenuBarIcon = PrefDefault.showMenuBarIcon
 
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     private let access = AccessibilityMonitor.shared
@@ -20,6 +21,10 @@ struct GeneralSettings: View {
         Form {
             Section {
                 Toggle("Launch at login", isOn: Binding(get: { launchAtLogin }, set: setLaunchAtLogin))
+                Toggle(isOn: $showMenuBarIcon) {
+                    Text("Show in menu bar")
+                    Text("When hidden, open Slide again from Spotlight or Finder to get back here.")
+                }
             }
 
             Section("Keys") {
@@ -69,11 +74,11 @@ struct GeneralSettings: View {
             }
 
             Section {
-            } footer: {
-                Text("Slide \(version)")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .frame(maxWidth: .infinity)
+                // The menu bar icon can be hidden, so quitting has to work from here too.
+                LabeledContent("Slide \(version)") {
+                    Button("Quit Slide") { NSApp.terminate(nil) }
+                }
+                .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

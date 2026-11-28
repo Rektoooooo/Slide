@@ -26,17 +26,30 @@ enum StageBackdrop: String, CaseIterable, Identifiable {
     }
 }
 
-/// The background of a preview: a crop of the real wallpaper, or a light or dark sample with some shapes for the
-/// glass to bend. Falls back to light whenever there's no wallpaper image.
+/// Where the HUD sits on the screen, so the previews can put the pill at the same spot over the same wallpaper.
+enum ScreenGeometry {
+    /// The pill's distance from the bottom of the main screen: the Dock, if shown, plus the HUD's margin.
+    @MainActor
+    static var pillBottom: CGFloat {
+        guard let screen = NSScreen.main else { return HUDController.bottomMargin }
+        return screen.visibleFrame.minY - screen.frame.minY + HUDController.bottomMargin
+    }
+}
+
+/// The background of a preview: the wallpaper as it lies behind the bottom of the screen, or a light or dark sample
+/// with some shapes for the glass to bend. Falls back to light whenever there's no wallpaper image. Place it in a
+/// bottom-aligned overlay: the wallpaper is drawn at `scale` (1 = real size) and anchored to the bottom edge, so the
+/// pill, placed `ScreenGeometry.pillBottom × scale` above that edge, sits over exactly what it covers on screen.
 struct StageBackground: View {
     var backdrop: StageBackdrop
-    var wallpaper: CGImage?
+    var wallpaper: WallpaperCrop?
+    var scale: CGFloat = 1
 
     var body: some View {
         if backdrop == .wallpaper, let wallpaper {
-            Image(decorative: wallpaper, scale: 2)
+            Image(decorative: wallpaper.image, scale: 1)
                 .resizable()
-                .aspectRatio(contentMode: .fill)
+                .frame(width: wallpaper.size.width * scale, height: wallpaper.size.height * scale)
         } else if backdrop == .dark {
             ZStack {
                 LinearGradient(colors: [Color(white: 0.16), Color(white: 0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -53,38 +66,48 @@ struct StageBackground: View {
     }
 }
 
-/// The main preview: the pill at its real size over the background, draggable to try levels.
+/// The main preview: the bottom of the screen at real size, with the pill where the HUD puts it, draggable to try
+/// levels.
 struct PreviewStage: View {
     var backdrop: StageBackdrop
-    var wallpaper: CGImage?
+    var wallpaper: WallpaperCrop?
+    var pillBottom: CGFloat
     var state: PillState
     var style: PillStyle
     var onDrag: (Double) -> Void
+
+    static let height: CGFloat = 124
 
     var body: some View {
         let width = PillMetrics.width * style.size
         // Overlays, so the background image can't widen the stage past the window.
         Color.clear
-            .frame(height: 124)
+            .frame(height: Self.height)
             .frame(maxWidth: .infinity)
-            .overlay { StageBackground(backdrop: backdrop, wallpaper: wallpaper) }
-            .overlay {
+            .overlay(alignment: .bottom) { StageBackground(backdrop: backdrop, wallpaper: wallpaper) }
+            .overlay(alignment: .bottom) {
                 PillView(state: state, style: style)
                     .gesture(DragGesture(minimumDistance: 0).onChanged { onDrag(Level.clamp($0.location.x / width)) })
+                    .padding(.bottom, pillBottom)
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .animation(.smooth(duration: 0.3), value: backdrop)
+            .animation(.smooth(duration: 0.3), value: backdrop)
     }
+}
+
+/// A piece of the wallpaper and the size, in points, it covers on screen.
+struct WallpaperCrop: Equatable {
+    var image: CGImage
+    var size: CGSize
 }
 
 /// Reads the desktop wallpaper behind where the pill appears.
 enum Wallpaper {
-    /// The bottom-centre `crop` (in points) of the main screen's wallpaper, as the screen shows it (aspect fill),
-    /// at the screen's pixel scale. Nil when there's no readable image (a video wallpaper, a declined Downloads
-    /// prompt, a missing file). The file is read off the main thread, so a pending permission prompt can't freeze
-    /// the window.
+    /// The bottom-centre `crop` (in points) of the main screen's wallpaper, as the screen shows it (aspect fill).
+    /// Nil when there's no readable image (a video wallpaper, a declined Downloads prompt, a missing file). The file is
+    /// read off the main thread, so a pending permission prompt can't freeze the window.
     @MainActor
-    static func bottomCentre(crop: CGSize) async -> CGImage? {
+    static func bottomCentre(crop: CGSize) async -> WallpaperCrop? {
         guard let screen = NSScreen.main, let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return nil }
         let screenSize = screen.frame.size
         let scale = screen.backingScaleFactor
@@ -93,24 +116,37 @@ enum Wallpaper {
         }.value
     }
 
-    nonisolated private static func render(url: URL, screen: CGSize, crop: CGSize, scale: CGFloat) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        // Downsample to about the screen's pixel size first: wallpapers are often far larger.
+    nonisolated private static func render(url: URL, screen: CGSize, crop: CGSize, scale: CGFloat) -> WallpaperCrop? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let full = pixelSize(source) else { return nil }
+        // Downsample only to the size the screen shows it at (aspect fill), never below: wallpapers are often far
+        // larger than the screen, but a smaller copy scaled back up looks soft.
+        let shown = max(screen.width * scale / full.width, screen.height * scale / full.height)
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: max(screen.width, screen.height) * scale,
+            kCGImageSourceThumbnailMaxPixelSize: ceil(max(full.width, full.height) * min(1, shown)),
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         let imageWidth = CGFloat(image.width)
         let imageHeight = CGFloat(image.height)
-        // Aspect fill: image pixels per screen pixel, then the visible part of the image and the crop within it.
+        // Aspect fill: screen pixels per image pixel, then the visible part of the image and the crop within it.
         let fill = max(screen.width * scale / imageWidth, screen.height * scale / imageHeight)
         let visibleHeight = screen.height * scale / fill
         let cropWidth = min(imageWidth, crop.width * scale / fill)
         let cropHeight = min(visibleHeight, crop.height * scale / fill)
         let bottom = (imageHeight + visibleHeight) / 2
-        let rect = CGRect(x: (imageWidth - cropWidth) / 2, y: bottom - cropHeight, width: cropWidth, height: cropHeight)
-        return image.cropping(to: rect.integral)
+        let rect = CGRect(x: (imageWidth - cropWidth) / 2, y: bottom - cropHeight, width: cropWidth, height: cropHeight).integral
+        guard let cropped = image.cropping(to: rect) else { return nil }
+        return WallpaperCrop(image: cropped, size: CGSize(width: rect.width * fill / scale, height: rect.height * fill / scale))
+    }
+
+    /// The image's size in pixels, upright (EXIF orientations 5–8 are rotated a quarter turn).
+    nonisolated private static func pixelSize(_ source: CGImageSource) -> CGSize? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+              let height = properties[kCGImagePropertyPixelHeight] as? CGFloat else { return nil }
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        return orientation >= 5 ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
     }
 }
