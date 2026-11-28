@@ -92,7 +92,7 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 
 ## Low battery alert, island mode, real speaker in the icon (branch design/liquid-glass)
 
-- [x] Icon speaker is the real `speaker.wave.2.fill` (swap before any App Store release: SF Symbols licence)
+- [x] Icon speaker: an original compact drawing (version A2, chosen by the user), so the icon is safe to publish
 - [x] LowBatteryTracker (20 % / 10 %, re-arm above 25 %, seeded on connect) + 5-minute monitor while a Bluetooth output
       is connected; no tight loop when a device reports no battery; Devices tab switch and Connected / Low battery preview
 - [x] Island mode: IslandGeometry from auxiliaryTopLeft/RightArea (59 x 34 pt on this Mac), black shape that opens

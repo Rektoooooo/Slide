@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Slide's own speaker (not an SF Symbol, which app icons may not use): body and cone as one silhouette with
+       rounded corners, and two waves. Sits in the pill's white fill. -->
+  <path d="M185.52 488.48 L210.72 488.48 L252.72 461.6 L252.72 562.4 L210.72 535.52 L185.52 535.52 Z"
+        fill="#4A3DD8" stroke="#4A3DD8" stroke-width="15.12" stroke-linejoin="round"/>
+  <g fill="none" stroke="#4A3DD8" stroke-width="15.96" stroke-linecap="round">
+    <path d="M281.05 489.52 A33.6 33.6 0 0 1 281.05 534.48"/>
+    <path d="M299.78 472.66 A58.8 58.8 0 0 1 299.78 551.34"/>
+  </g>
+</svg>

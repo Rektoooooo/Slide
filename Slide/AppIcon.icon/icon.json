@@ -6,7 +6,7 @@
     {
       "layers" : [
         {
-          "image-name" : "speaker.png",
+          "image-name" : "speaker.svg",
           "name" : "speaker"
         },
         {
