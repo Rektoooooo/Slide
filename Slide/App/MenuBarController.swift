@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import os
 
 /// The menu bar item: the live volume icon and the Settings / Pause / Quit menu. AppKit rather than SwiftUI's
 /// `MenuBarExtra`, whose `isInserted` didn't hide the item on macOS 27 (neither when changed nor at launch).
@@ -10,11 +11,89 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var item: NSStatusItem?
     private var pauseItem: NSMenuItem?
     private var settingObservation: NSKeyValueObservation?
+    private var scrollMonitors: [Any] = []
+    private var gesture = ScrollGesture()
+    private static let log = Logger(subsystem: "dev.sebkucera.Slide", category: "scroll")
 
     func start() {
         settingObservation = Self.observeSetting { [weak self] in self?.update() }
         update()
         trackStatus()
+        startScrollMonitors()
+    }
+
+    // MARK: Scrolling over the icon
+
+    /// One scroll event, copied out of the NSEvent so it can cross to the main actor.
+    struct ScrollSample: Sendable {
+        var deltaX: Double
+        var deltaY: Double
+        var precise: Bool
+        var inverted: Bool
+        var momentum: Bool
+        var began: Bool
+        var fine: Bool
+
+        init(_ event: NSEvent) {
+            deltaX = event.scrollingDeltaX
+            deltaY = event.scrollingDeltaY
+            precise = event.hasPreciseScrollingDeltas
+            inverted = event.isDirectionInvertedFromDevice
+            momentum = event.momentumPhase != []
+            began = event.phase.contains(.began) || event.phase.contains(.mayBegin)
+            fine = event.modifierFlags.contains(.option) && event.modifierFlags.contains(.shift)
+        }
+    }
+
+    /// The menu bar is drawn by the system on macOS 27, so a scroll over the icon may reach Slide's own item (direct)
+    /// or only show up as an event for another app (global, which Accessibility allows). The global monitor never
+    /// sees events delivered to Slide, so nothing is counted twice.
+    private func startScrollMonitors() {
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: Self.localScrollHandler { [weak self] sample, window in
+            guard let self, let button = item?.button, let window, window === button.window else { return false }
+            handleScroll(sample, path: "direct")
+            return true
+        }) { scrollMonitors.append(local) }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel, handler: Self.globalScrollHandler { [weak self] sample in
+            guard let self, let frame = item?.button?.window?.frame, frame.contains(NSEvent.mouseLocation) else { return }
+            handleScroll(sample, path: "global")
+        }) { scrollMonitors.append(global) }
+    }
+
+    private func handleScroll(_ sample: ScrollSample, path: String) {
+        guard Prefs.scrollOnIcon else { return }
+        if sample.began {
+            gesture.begin()
+            SlideController.shared.scrollGestureBegan()
+        }
+        let natural = ScrollMapper.isNatural(eventFlag: sample.inverted,
+                                             setting: UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool)
+        let right = ScrollMapper.right(deltaX: sample.deltaX, natural: natural)
+        let up = ScrollMapper.up(deltaY: sample.deltaY, natural: natural)
+        let travel = gesture.travel(right: right, up: up, precise: sample.precise)
+        let delta = ScrollMapper.levelDelta(travel: travel, precise: sample.precise, fine: sample.fine)
+        Self.log.debug("scroll via \(path, privacy: .public): dx \(sample.deltaX) dy \(sample.deltaY) began \(sample.began) axis \(String(describing: self.gesture.axis), privacy: .public) -> level \(delta)")
+        SlideController.shared.scrollVolume(by: delta)
+    }
+
+    /// Built outside any actor-isolated closure: the monitors call back on the main thread, which `assumeIsolated`
+    /// checks. Returns nil (event used) when the handler took it.
+    private nonisolated static func localScrollHandler(
+        _ action: @escaping @MainActor (ScrollSample, NSWindow?) -> Bool
+    ) -> (NSEvent) -> NSEvent? {
+        { event in
+            let sample = ScrollSample(event)
+            let window = event.window
+            let used = MainActor.assumeIsolated { action(sample, window) }
+            return used ? nil : event
+        }
+    }
+
+    private nonisolated static func globalScrollHandler(_ action: @escaping @MainActor @Sendable (ScrollSample) -> Void) -> (NSEvent) -> Void {
+        { event in
+            let sample = ScrollSample(event)
+            Task { @MainActor in action(sample) }
+        }
     }
 
     /// Adds or removes the item to match the setting.

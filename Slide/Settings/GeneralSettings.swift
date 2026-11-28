@@ -9,6 +9,8 @@ struct GeneralSettings: View {
     @AppStorage(PrefKey.minimize) private var minimize = PrefDefault.minimize
     @AppStorage(PrefKey.minimizeAfter) private var minimizeAfter = PrefDefault.minimizeAfter
     @AppStorage(PrefKey.showMenuBarIcon) private var showMenuBarIcon = PrefDefault.showMenuBarIcon
+    @AppStorage(PrefKey.scrollOnIcon) private var scrollOnIcon = PrefDefault.scrollOnIcon
+    @AppStorage(PrefKey.haptics) private var haptics = PrefDefault.haptics
 
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     private let access = AccessibilityMonitor.shared
@@ -24,6 +26,12 @@ struct GeneralSettings: View {
                 Toggle(isOn: $showMenuBarIcon) {
                     Text("Show in menu bar")
                     Text("When hidden, open Slide again from Spotlight or Finder to get back here.")
+                }
+                if showMenuBarIcon {
+                    Toggle(isOn: $scrollOnIcon) {
+                        Text("Scroll on the menu bar icon")
+                        Text("Changes the volume; Option+Shift for fine steps.")
+                    }
                 }
             }
 
@@ -42,6 +50,10 @@ struct GeneralSettings: View {
                 Toggle(isOn: $clickDrag) {
                     Text("Click & drag")
                     Text("Drag along the pill to set the level.")
+                }
+                Toggle(isOn: $haptics) {
+                    Text("Haptic feedback")
+                    Text("A light bump on the trackpad at 0 % and 100 %.")
                 }
                 Toggle(isOn: $minimize) {
                     Text("Minimize")
@@ -93,6 +105,7 @@ struct GeneralSettings: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(width: 500)
         .animation(.smooth(duration: 0.25), value: minimize)
+        .animation(.smooth(duration: 0.25), value: showMenuBarIcon)
         .animation(.smooth(duration: 0.25), value: access.isTrusted)
         .onAppear { launchAtLogin = SMAppService.mainApp.status == .enabled }
         .task {

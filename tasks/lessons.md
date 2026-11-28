@@ -62,6 +62,28 @@ off its bottom.
 - **Level:** the menu bar is drawn at level 26, so the island's panel needs level 27 (main menu + 3).
 - **Mouse:** the panel must ignore the mouse, or the menu bar under it stops taking clicks.
 
+## Scroll over the menu bar icon (2026-11-28)
+- **Delivery:** on macOS 27 the item is drawn by `MenuBarAgent`, so its scroll events reach Slide only through a
+  global monitor (Accessibility), matched against the item's frame. The direct path never fired.
+- **Ask how the user swipes before tuning.** I tuned up/down scrolling for three rounds while the user was swiping
+  sideways along the pill. The "wobble" was up/down drift of those sideways swipes, and my "measured direction" was
+  that same drift.
+  **Rule:** log both axes, lock each gesture to the axis it starts on, and confirm which gesture the user means.
+- **Direction:** deltas follow macOS's convention for the user's setting, global monitor included. Use the event's
+  flag or `com.apple.swipescrolldirection`, not a guess.
+- **Smoothness:** map trackpad travel to the volume continuously, not in 1/16 steps. Animate continuous input with
+  a snappy curve, not the 0.28 s key-press glide.
+- **Haptics:** one bump per gesture at an end, not one per event.
+
+## Reading a Mac app's log from zsh (2026-11-28)
+`log` is a zsh builtin. **Rule:** call `/usr/bin/log stream --level debug` explicitly. Debug messages aren't kept,
+so `log show` can't read them back: stream while the user tests.
+
+## Install only a build that succeeded (2026-11-28)
+One Release build failed transiently right after a test run that shared the same build folder. My install step
+copied the broken app anyway, and Slide failed to launch.
+**Rule:** install only when the output says `BUILD SUCCEEDED` and `codesign --verify` passes.
+
 ## Restoring settings after a scripted test (2026-11-28)
 `defaults import` merges keys; it does not replace the domain. Keys written during the test survive it.
 **Rule:** `defaults export` first. Afterwards, `defaults delete` every key the test wrote that the backup doesn't

@@ -75,6 +75,7 @@ private struct IslandLevel: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce.byLayer, options: .speed(1.4), value: pill.bounce)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 16)
             Color.clear.frame(width: cutout.width + 10)

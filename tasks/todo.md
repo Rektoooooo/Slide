@@ -99,4 +99,14 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
       out of the cutout at window level 27; level wings, banner, low battery; Position setting in Appearance
 - [x] Island previews in Appearance and Devices (top-of-screen wallpaper crop); Appearance 848 pt bottom / 441 island
 - [x] 43 tests; live captures; memory 52 MB flat with Settings open, 0 % idle CPU
-- [ ] User: island alignment with the real cutout, a real low battery alert
+- [x] User: island lines up with the real cutout (confirmed 2026-11-28)
+- [ ] User: a real low battery alert
+
+## Small touches (branch design/liquid-glass)
+
+- [x] Icon bounce on key presses (throttled to 0.25 s), pill and island; not on scroll or drag
+- [x] Trackpad haptic at 0 % / 100 % (scroll, drag), once per gesture; Haptic feedback switch in General
+- [x] Scroll on the menu bar icon: reaches Slide only through the global monitor on macOS 27; swipe right/up = louder,
+      continuous (0.004 per point, tuned with the user), axis locked per gesture, snappy level; switch in General
+- [x] 52 tests; memory flat (25 MB), 0 % idle CPU
+- [ ] Untested: natural scrolling on, a mouse wheel

@@ -25,16 +25,25 @@ final class HUDModel {
     private(set) var bandDirection: Direction = .up
 
     @ObservationIgnored private var counter = MinimizeCounter()
+    @ObservationIgnored private var bounce = 0
+    @ObservationIgnored private var lastBounce = ContinuousClock.now - .seconds(1)
+    /// A held key bounces the icon at most this often: a calm rhythm, not a jitter.
+    private static let bounceInterval: Duration = .milliseconds(250)
     @ObservationIgnored var onDrag: ((Double) -> Void)?
     @ObservationIgnored var onDragEnd: (() -> Void)?
 
-    func apply(kind: HUDKind, level: Double, muted: Bool, output: AudioOutput, hit: Direction?, countsAsChange: Bool) {
+    func apply(kind: HUDKind, level: Double, muted: Bool, output: AudioOutput, hit: Direction?, countsAsChange: Bool, quick: Bool = false) {
         if countsAsChange {
             counter.threshold = Prefs.minimizeAfter
             counter.registerChange()
         }
         let minimized = Prefs.minimize && counter.isMinimized && !isDragging
-        pill = PillState(kind: kind, level: level, muted: muted, output: output, minimized: minimized)
+        let now = ContinuousClock.now
+        if countsAsChange, !isDragging, now - lastBounce >= Self.bounceInterval {
+            bounce += 1
+            lastBounce = now
+        }
+        pill = PillState(kind: kind, level: level, muted: muted, output: output, minimized: minimized, bounce: bounce, quick: quick)
         banner = nil
         if let hit {
             bandDirection = hit
@@ -118,8 +127,9 @@ final class HUDController {
         model.onDragEnd = { [weak self] in self?.scheduleHide(after: Self.idleDelay) }
     }
 
-    func present(kind: HUDKind, level: Double, muted: Bool, output: AudioOutput, hit: Direction? = nil, countsAsChange: Bool = true) {
-        model.apply(kind: kind, level: level, muted: muted, output: output, hit: hit, countsAsChange: countsAsChange)
+    func present(kind: HUDKind, level: Double, muted: Bool, output: AudioOutput, hit: Direction? = nil, countsAsChange: Bool = true,
+                 quick: Bool = false) {
+        model.apply(kind: kind, level: level, muted: muted, output: output, hit: hit, countsAsChange: countsAsChange, quick: quick)
         show(hideAfter: Self.idleDelay)
     }
 

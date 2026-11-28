@@ -14,6 +14,10 @@ struct PillState: Equatable {
     var muted = false
     var output = AudioOutput.speakers
     var minimized = false
+    /// Advances when the icon should bounce (a key press).
+    var bounce = 0
+    /// Continuous input (scrolling, dragging): the level follows at once instead of gliding.
+    var quick = false
 
     /// A muted speaker shows an empty pill.
     var displayLevel: Double { kind == .volume && muted ? 0 : Level.clamp(level) }
@@ -90,7 +94,7 @@ struct PillView: View {
         .modifier(PillGlass(enabled: isLive, style: style.glass, interactive: style.interactive))
         // Inner modifier wins when both change: slimming down springs, everything else glides.
         .animation(.spring(duration: 0.4, bounce: 0.15), value: state.minimized)
-        .animation(.smooth(duration: 0.28), value: state)
+        .animation(state.quick ? .snappy(duration: 0.12) : .smooth(duration: 0.28), value: state)
     }
 
     private var isLive: Bool {
@@ -106,6 +110,7 @@ struct PillView: View {
             Image(systemName: symbol)
                 .font(.system(size: full * 0.4, weight: .medium))
                 .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce.byLayer, options: .speed(1.4), value: state.bounce)
                 .frame(width: full * 0.6)
                 .padding(.leading, full * 0.3)
             if style.showValue {
@@ -181,7 +186,7 @@ struct LivePillView: View {
                     // Springs open out of the cutout; closes quickly, back into it.
                     .animation(model.isShown ? .spring(duration: 0.45, bounce: 0.3) : .smooth(duration: 0.24), value: model.isShown)
                     .animation(.spring(duration: 0.42, bounce: 0.22), value: model.banner == nil)
-                    .animation(.smooth(duration: 0.25), value: model.pill)
+                    .animation(model.pill.quick ? .snappy(duration: 0.12) : .smooth(duration: 0.25), value: model.pill)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.top, island.topInset)
             } else {

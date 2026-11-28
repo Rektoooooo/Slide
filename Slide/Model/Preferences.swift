@@ -22,6 +22,8 @@ enum PrefKey {
     static let bannerOnSpeakers = "bannerOnSpeakers"
     static let lowBatteryAlert = "lowBatteryAlert"
     static let position = "position"
+    static let scrollOnIcon = "scrollOnIcon"
+    static let haptics = "haptics"
 }
 
 /// Which Liquid Glass the pill's track uses.
@@ -66,6 +68,8 @@ enum PrefDefault {
     static let bannerOnSpeakers = true
     static let lowBatteryAlert = true
     static let position = HUDPosition.bottom
+    static let scrollOnIcon = true
+    static let haptics = true
 }
 
 /// Reads settings outside SwiftUI (the key handler and the panel).
@@ -88,6 +92,8 @@ enum Prefs {
             PrefKey.bannerOnSpeakers: PrefDefault.bannerOnSpeakers,
             PrefKey.lowBatteryAlert: PrefDefault.lowBatteryAlert,
             PrefKey.position: PrefDefault.position.rawValue,
+            PrefKey.scrollOnIcon: PrefDefault.scrollOnIcon,
+            PrefKey.haptics: PrefDefault.haptics,
         ])
     }
 
@@ -99,6 +105,8 @@ enum Prefs {
     static var deviceBanner: Bool { UserDefaults.standard.bool(forKey: PrefKey.deviceBanner) }
     static var bannerOnSpeakers: Bool { UserDefaults.standard.bool(forKey: PrefKey.bannerOnSpeakers) }
     static var lowBatteryAlert: Bool { UserDefaults.standard.bool(forKey: PrefKey.lowBatteryAlert) }
+    static var scrollOnIcon: Bool { UserDefaults.standard.bool(forKey: PrefKey.scrollOnIcon) }
+    static var haptics: Bool { UserDefaults.standard.bool(forKey: PrefKey.haptics) }
     static var position: HUDPosition {
         HUDPosition(rawValue: UserDefaults.standard.string(forKey: PrefKey.position) ?? "") ?? PrefDefault.position
     }

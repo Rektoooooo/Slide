@@ -13,6 +13,8 @@ final class SlideController {
     private var batteryTask: Task<Void, Never>?
     private var monitorTask: Task<Void, Never>?
     private var lowBattery = LowBatteryTracker()
+    /// The end the current scroll gesture already pushed against, so it bumps once.
+    private var scrollEndReached: Direction?
 
     /// The volume for the menu bar icon.
     let status = VolumeStatus()
@@ -158,6 +160,7 @@ final class SlideController {
             }
         }
         status.update(level: level, muted: muted)
+        bumpIfAtEnd(from: state.level, to: level, hit: hit)
         hud.present(kind: .volume, level: level, muted: muted, output: state.output, hit: hit)
     }
 
@@ -166,7 +169,50 @@ final class SlideController {
         let hit = RubberBand.triggers(level: current, direction: direction) ? direction : nil
         let level = Level.step(current, direction, fine: fine)
         brightness.setLevel(level)
+        bumpIfAtEnd(from: current, to: level, hit: hit)
         hud.present(kind: .brightness, level: level, muted: false, output: .speakers, hit: hit)
+    }
+
+    /// Scrolling over the menu bar icon. Like the volume keys, but continuous: the bar follows at once (no glide, no
+    /// icon bounce), and pushing on past an end stretches the pill and bumps the trackpad once per gesture, not once
+    /// per scroll event.
+    func scrollVolume(by delta: Double) {
+        guard delta != 0, !Prefs.paused, volume.canControl, let state = volume.readState() else { return }
+        let direction: Direction = delta > 0 ? .up : .down
+        var muted = state.muted
+        if RubberBand.triggers(level: state.level, direction: direction), !(muted && direction == .up) {
+            let first = scrollEndReached != direction
+            scrollEndReached = direction
+            if first { bumpIfAtEnd(from: state.level, to: state.level, hit: direction) }
+            hud.present(kind: .volume, level: state.level, muted: muted, output: state.output, hit: first ? direction : nil,
+                        countsAsChange: false, quick: true)
+            return
+        }
+        // Continuous: the volume follows the fingers, not the 1/16 grid the keys use.
+        let level = Level.clamp(state.level + delta)
+        // Arriving at an end bumps once (below); pushing on in the same gesture then stays quiet.
+        scrollEndReached = level <= 0 || level >= 1 ? direction : nil
+        volume.setLevel(level)
+        if muted && direction == .up {
+            muted = false
+            volume.setMuted(false)
+        }
+        status.update(level: level, muted: muted)
+        bumpIfAtEnd(from: state.level, to: level, hit: nil)
+        hud.present(kind: .volume, level: level, muted: muted, output: state.output, countsAsChange: false, quick: true)
+    }
+
+    /// A new scroll gesture: the ends can stretch and bump again.
+    func scrollGestureBegan() {
+        scrollEndReached = nil
+    }
+
+    /// A light bump on the trackpad when a level arrives at 0 % or 100 %, or is pushed past it. macOS only plays it
+    /// while a finger is on the trackpad (scrolling, dragging), so key presses stay silent.
+    private func bumpIfAtEnd(from old: Double, to new: Double, hit: Direction?) {
+        let arrived = old != new && (new <= 0 || new >= 1)
+        guard Prefs.haptics, arrived || hit != nil else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
     }
 
     /// Click & drag on the pill sets the level of whatever it is showing.
@@ -174,13 +220,16 @@ final class SlideController {
         switch hud.model.pill.kind {
         case .volume:
             guard let state = volume.readState() else { return }
+            bumpIfAtEnd(from: state.level, to: fraction, hit: nil)
             volume.setLevel(fraction)
             if state.muted && fraction > 0 { volume.setMuted(false) }
             status.update(level: fraction, muted: state.muted && fraction == 0)
-            hud.present(kind: .volume, level: fraction, muted: state.muted && fraction == 0, output: state.output, countsAsChange: false)
+            hud.present(kind: .volume, level: fraction, muted: state.muted && fraction == 0, output: state.output, countsAsChange: false,
+                        quick: true)
         case .brightness:
+            if let current = brightness.level() { bumpIfAtEnd(from: current, to: fraction, hit: nil) }
             brightness.setLevel(fraction)
-            hud.present(kind: .brightness, level: fraction, muted: false, output: .speakers, countsAsChange: false)
+            hud.present(kind: .brightness, level: fraction, muted: false, output: .speakers, countsAsChange: false, quick: true)
         }
     }
 }

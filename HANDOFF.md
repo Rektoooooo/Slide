@@ -66,9 +66,11 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - [x] Device banner on output switches: Rings and Compact, battery from `system_profiler` (AirPods Pro 3 checked
       live, buds and case), morph into the pill on a key press, nothing while paused, speakers optional.
 - [x] Island mode on the MacBook Pro's floating camera cutout (59 pt, centred at x = 756): level wings and banner,
-      captured live. Still needs your eyes: does the black island line up with the cutout?
+      captured live; lines up with the real cutout (confirmed by the user, 2026-11-28).
 - [x] Low battery alert (rings and compact, bottom and island) via `--demo-banner low-battery`; thresholds unit-tested.
 - [ ] Low battery alert on a real pair draining past 20 %.
+- [x] Scroll on the menu bar icon (sideways or up/down, continuous, one trackpad bump at each end); direction and
+      sensitivity tuned with the user on the trackpad, natural scrolling off. Untested: natural scrolling on, a mouse wheel.
 - [ ] Device banner with non-Apple Bluetooth headphones (single battery key not seen on real hardware yet).
 - [x] Menu bar icon follows the volume and mute; Show in menu bar hides it. Hidden, Slide keeps working and
       relaunching opens Settings.
@@ -111,6 +113,7 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/Model/LowBatteryTracker.swift` | When the low battery alert fires (20 %, 10 %, re-arm above 25 %), tested |
 | `Slide/Model/IslandGeometry.swift` | The camera cutout from the menu bar areas macOS reports, tested |
 | `Slide/HUD/IslandView.swift` | Island mode: a black shape that opens out of the cutout (level wings or banner) |
+| `Slide/Model/ScrollMapper.swift` | Scroll on the menu bar icon: direction, axis lock, sensitivity (tested) |
 | `Slide/Settings/DevicesSettings.swift` | Devices tab: live banner preview (your AirPods' real battery, or a sample), Rings / Compact cards |
 | `Slide/Display/BrightnessController.swift` | DisplayServices via dlopen, built-in display only |
 | `Slide/HUD/HUDController.swift` | Non-activating panel; the hosting view exists only while the pill shows |
