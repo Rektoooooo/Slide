@@ -71,14 +71,28 @@ final class AccessibilityMonitor {
     static let shared = AccessibilityMonitor()
 
     private(set) var isTrusted = AXIsProcessTrusted()
+    /// Whether Slide has shown macOS's prompt during this launch.
+    private(set) var hasPrompted = false
 
     func refresh() { isTrusted = AXIsProcessTrusted() }
 
-    /// Shows the system prompt (once per request), then polls until the user has granted access. Doesn't return
-    /// before that, so the caller can create the tap right after.
-    func waitUntilTrusted() async {
+    /// Shows macOS's Accessibility prompt, which also adds Slide, switched off, to the list in Privacy & Security.
+    func prompt() {
+        hasPrompted = true
         // The literal is kAXTrustedCheckOptionPrompt; the C global isn't usable under strict concurrency.
         isTrusted = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+    }
+
+    /// The welcome window's button: macOS's prompt the first time, then the Accessibility pane itself (macOS shows
+    /// its prompt only once).
+    func requestAccess() {
+        if hasPrompted { Self.openSystemSettings() } else { prompt() }
+    }
+
+    /// Polls until the user has granted access, after showing the system prompt if `prompt` is set (the first launch
+    /// leaves asking to the welcome window). Doesn't return before that, so the caller can create the tap right after.
+    func waitUntilTrusted(prompt: Bool) async {
+        if prompt { self.prompt() } else { refresh() }
         while !isTrusted {
             try? await Task.sleep(for: .seconds(2))
             if Task.isCancelled { return }

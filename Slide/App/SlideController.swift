@@ -75,9 +75,10 @@ final class SlideController {
         }
         capsLock.start()
 
-        // Create the tap only once Accessibility is granted; before that the system refuses it.
+        // Create the tap only once Accessibility is granted; before that the system refuses it. On the first launch
+        // the welcome window explains and asks, so the system prompt waits for it.
         Task { @MainActor [tap] in
-            await AccessibilityMonitor.shared.waitUntilTrusted()
+            await AccessibilityMonitor.shared.waitUntilTrusted(prompt: Prefs.hasOnboarded)
             tap.start()
         }
     }

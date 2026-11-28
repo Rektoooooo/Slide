@@ -117,6 +117,13 @@ enum Wallpaper {
         await centre(crop: crop, fromTop: true)
     }
 
+    /// Whether the wallpaper can be read without a privacy prompt (see `WallpaperPolicy`), for the welcome window.
+    @MainActor
+    static var canReadWithoutPrompt: Bool {
+        guard let screen = NSScreen.main, let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return false }
+        return WallpaperPolicy.canRead(path: url.path, home: FileManager.default.homeDirectoryForCurrentUser.path)
+    }
+
     @MainActor
     private static func centre(crop: CGSize, fromTop: Bool) async -> WallpaperCrop? {
         guard let screen = NSScreen.main, let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return nil }

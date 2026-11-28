@@ -119,3 +119,16 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 - [x] Menu bar: crossed-out mic while muted; Indicators settings tab with preview
 - [x] 58 tests; mic and Caps Lock by script, shortcut by the user; memory flat (51 MB), 0 % idle CPU
 - [ ] Island version of the status pills on the built-in screen (only bottom checked this time: lid closed)
+
+## 1.0 release: onboarding, DMG, README, public repo (branch design/liquid-glass)
+
+- [x] Welcome window (5 steps: welcome, access, look, extras, try it) with animated heroes over the wallpaper, or an
+      indigo mesh when the wallpaper sits in a guarded folder (Downloads here); fixed 600 x 582 pt
+- [x] First launch: no system Accessibility prompt before the welcome asks; closing it early prompts once
+- [x] Launch at login only from /Applications; Show Welcome in General; `--onboarding <step>` testing aid
+- [x] 64 tests; captures of every step (bottom position; external display, so no island this time)
+- [ ] User: the real flow, granting Accessibility to the Developer ID build
+- [ ] DMG drag-to-Applications window
+- [ ] README, LICENSE (MIT), version 1.0.0
+- [ ] History rewrite (address, device name, email), force-push while private
+- [ ] Notarized DMG, go public, GitHub release v1.0.0

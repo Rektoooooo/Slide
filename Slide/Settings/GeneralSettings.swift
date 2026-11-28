@@ -88,7 +88,10 @@ struct GeneralSettings: View {
             Section {
                 // The menu bar icon can be hidden, so quitting has to work from here too.
                 LabeledContent {
-                    Button("Quit Slide") { NSApp.terminate(nil) }
+                    HStack {
+                        Button("Show Welcome") { OnboardingWindowController.shared.show(at: .welcome) }
+                        Button("Quit Slide") { NSApp.terminate(nil) }
+                    }
                 } label: {
                     HStack(spacing: 8) {
                         Image(nsImage: NSApp.applicationIconImage)

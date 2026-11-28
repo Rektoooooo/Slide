@@ -28,6 +28,8 @@ enum PrefKey {
     static let micShortcutEnabled = "micShortcutEnabled"
     static let micShortcut = "micShortcut"
     static let micInMenuBar = "micInMenuBar"
+    /// The welcome window has been finished or closed.
+    static let hasOnboarded = "hasOnboarded"
 }
 
 /// Which Liquid Glass the pill's track uses.
@@ -78,6 +80,7 @@ enum PrefDefault {
     static let micShortcutEnabled = true
     static let micShortcut = MicShortcut.controlOptionM
     static let micInMenuBar = true
+    static let hasOnboarded = false
 }
 
 /// Reads settings outside SwiftUI (the key handler and the panel).
@@ -106,6 +109,7 @@ enum Prefs {
             PrefKey.micShortcutEnabled: PrefDefault.micShortcutEnabled,
             PrefKey.micShortcut: PrefDefault.micShortcut.rawValue,
             PrefKey.micInMenuBar: PrefDefault.micInMenuBar,
+            PrefKey.hasOnboarded: PrefDefault.hasOnboarded,
         ])
     }
 
@@ -122,6 +126,7 @@ enum Prefs {
     static var capsLockPill: Bool { UserDefaults.standard.bool(forKey: PrefKey.capsLockPill) }
     static var micShortcutEnabled: Bool { UserDefaults.standard.bool(forKey: PrefKey.micShortcutEnabled) }
     static var micInMenuBar: Bool { UserDefaults.standard.bool(forKey: PrefKey.micInMenuBar) }
+    static var hasOnboarded: Bool { UserDefaults.standard.bool(forKey: PrefKey.hasOnboarded) }
     static var micShortcut: MicShortcut {
         MicShortcut(rawValue: UserDefaults.standard.string(forKey: PrefKey.micShortcut) ?? "") ?? PrefDefault.micShortcut
     }

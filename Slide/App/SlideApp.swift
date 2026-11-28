@@ -24,6 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         SlideController.shared.start()
         MenuBarController.shared.start()
+        // The welcome window: on the first launch, or at the step `--onboarding <step>` names (a testing aid).
+        if let step = OnboardingLaunch.step(hasOnboarded: Prefs.hasOnboarded, arguments: CommandLine.arguments) {
+            OnboardingWindowController.shared.show(at: step)
+        }
         // Testing aid: `--demo-banner low-battery` (or `connected`) shows that banner once after launch.
         let args = CommandLine.arguments
         if let index = args.firstIndex(of: "--demo-banner"), args.indices.contains(index + 1) {
@@ -35,10 +39,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Launching Slide again while it runs (Spotlight, Finder) opens Settings: there's no Dock icon to click, and
-    /// the menu bar icon may be hidden.
+    /// Launching Slide again while it runs (Spotlight, Finder) opens Settings, or the welcome window until that's
+    /// finished: there's no Dock icon to click, and the menu bar icon may be hidden.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        SettingsWindowController.shared.show()
+        if OnboardingWindowController.shared.isShowing || !Prefs.hasOnboarded {
+            OnboardingWindowController.shared.show()
+        } else {
+            SettingsWindowController.shared.show()
+        }
         return false
     }
 }

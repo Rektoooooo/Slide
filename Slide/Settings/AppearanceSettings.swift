@@ -177,17 +177,19 @@ struct AppearanceSettings: View {
 }
 
 /// The style presets as cards, each a live mini pill over the same background as the preview. A Custom card
-/// appears, selected, when the settings match no preset.
-private struct PresetGrid: View {
+/// appears, selected, when the settings match no preset. Also on the welcome window's Look step.
+struct PresetGrid: View {
     var current: PillLook
     var backdrop: StageBackdrop
     var wallpaper: WallpaperCrop?
     var pillBottom: CGFloat
-
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
+    var columnCount = 3
+    /// The cards' miniature scale; narrower columns need a smaller one.
+    var scale: CGFloat = 0.55
 
     var body: some View {
         let selected = PillPreset.matching(current)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: columnCount)
         LazyVGrid(columns: columns, spacing: 12) {
             ForEach(PillPreset.allCases) { preset in
                 Button {
@@ -205,7 +207,8 @@ private struct PresetGrid: View {
     }
 
     private func card(title: String, look: PillLook, isSelected: Bool) -> some View {
-        StyleCard(title: title, isSelected: isSelected, backdrop: backdrop, wallpaper: wallpaper, pillBottom: pillBottom) { scale in
+        StyleCard(title: title, isSelected: isSelected, backdrop: backdrop, wallpaper: wallpaper, pillBottom: pillBottom,
+                  scale: scale) { scale in
             PillView(
                 state: PillState(kind: .volume, level: 0.55),
                 style: PillStyle(showValue: look.showValue, bordered: look.bordered, contrast: look.contrast,
