@@ -150,63 +150,23 @@ private struct PresetGrid: View {
                 Button {
                     withAnimation(.smooth(duration: 0.3)) { preset.apply(to: .standard) }
                 } label: {
-                    PresetCard(title: preset.title, look: preset.look, isSelected: selected == preset,
-                               backdrop: backdrop, wallpaper: wallpaper, pillBottom: pillBottom)
+                    card(title: preset.title, look: preset.look, isSelected: selected == preset)
                 }
                 .buttonStyle(.plain)
             }
             if selected == nil {
-                PresetCard(title: "Custom", look: current, isSelected: true, backdrop: backdrop, wallpaper: wallpaper,
-                           pillBottom: pillBottom)
+                card(title: "Custom", look: current, isSelected: true)
             }
         }
         .padding(.vertical, 4)
     }
-}
 
-private struct PresetCard: View {
-    var title: String
-    var look: PillLook
-    var isSelected: Bool
-    var backdrop: StageBackdrop
-    var wallpaper: WallpaperCrop?
-    var pillBottom: CGFloat
-
-    @State private var isHovered = false
-
-    /// A card is the preview stage at this scale: the same spot of the wallpaper, the pill at the same height.
-    private static let scale: CGFloat = 0.55
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        VStack(spacing: 6) {
-            // Overlays, so the background image can't widen the card past its grid column.
-            Color.clear
-                .frame(height: 52)
-                .frame(maxWidth: .infinity)
-                .overlay(alignment: .bottom) { StageBackground(backdrop: backdrop, wallpaper: wallpaper, scale: Self.scale) }
-                .overlay(alignment: .bottom) {
-                    PillView(
-                        state: PillState(kind: .volume, level: 0.55),
-                        style: PillStyle(showValue: look.showValue, bordered: look.bordered, contrast: look.contrast,
-                                         size: Self.scale, glass: look.glass))
-                        .padding(.bottom, pillBottom * Self.scale)
-                }
-                .clipShape(shape)
-            .overlay {
-                shape.strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(isHovered ? 0.25 : 0.1),
-                                   lineWidth: isSelected ? 2.5 : 1)
-            }
-            .scaleEffect(isHovered && !isSelected ? 1.03 : 1)
-            HStack(spacing: 4) {
-                if isSelected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
-                Text(title).fontWeight(isSelected ? .semibold : .regular)
-            }
-            .font(.callout)
+    private func card(title: String, look: PillLook, isSelected: Bool) -> some View {
+        StyleCard(title: title, isSelected: isSelected, backdrop: backdrop, wallpaper: wallpaper, pillBottom: pillBottom) { scale in
+            PillView(
+                state: PillState(kind: .volume, level: 0.55),
+                style: PillStyle(showValue: look.showValue, bordered: look.bordered, contrast: look.contrast,
+                                 size: scale, glass: look.glass))
         }
-        .contentShape(Rectangle())
-        .onHover { hovering in withAnimation(.smooth(duration: 0.2)) { isHovered = hovering } }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

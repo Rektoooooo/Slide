@@ -150,3 +150,47 @@ enum Wallpaper {
         return orientation >= 5 ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
     }
 }
+
+/// A style choice as a card: a live miniature of the preview stage (the same spot of the wallpaper, the HUD at the
+/// same height, all at `scale`), with an accent ring and a check when selected. The content gets the scale to draw at.
+struct StyleCard<Preview: View>: View {
+    var title: String
+    var isSelected: Bool
+    var backdrop: StageBackdrop
+    var wallpaper: WallpaperCrop?
+    var pillBottom: CGFloat
+    var scale: CGFloat = 0.55
+    var height: CGFloat = 52
+    @ViewBuilder var preview: (CGFloat) -> Preview
+
+    @State private var isHovered = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        VStack(spacing: 6) {
+            // Overlays, so the background image can't widen the card past its grid column.
+            Color.clear
+                .frame(height: height)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .bottom) { StageBackground(backdrop: backdrop, wallpaper: wallpaper, scale: scale) }
+                .overlay(alignment: .bottom) {
+                    preview(scale).padding(.bottom, pillBottom * scale)
+                }
+                .clipShape(shape)
+                .overlay {
+                    shape.strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(isHovered ? 0.25 : 0.1),
+                                       lineWidth: isSelected ? 2.5 : 1)
+                }
+                .scaleEffect(isHovered && !isSelected ? 1.03 : 1)
+            HStack(spacing: 4) {
+                if isSelected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+                Text(title).fontWeight(isSelected ? .semibold : .regular)
+            }
+            .font(.callout)
+        }
+        .contentShape(Rectangle())
+        .onHover { hovering in withAnimation(.smooth(duration: 0.2)) { isHovered = hovering } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}

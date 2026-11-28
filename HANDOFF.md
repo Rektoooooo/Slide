@@ -101,7 +101,7 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/Model/AudioOutput.swift` | Speakers / headphones / which AirPods (tested); `DeviceInfo`, `BannerRule` |
 | `Slide/Audio/DeviceBattery.swift` | Battery of Bluetooth audio from `system_profiler -json` (no permission prompt) |
 | `Slide/HUD/DeviceBannerView.swift` | The device banner: Rings or Compact, same glass as the pill |
-| `Slide/Settings/DevicesSettings.swift` | Devices tab: banner on/off, style, speakers, Show Banner |
+| `Slide/Settings/DevicesSettings.swift` | Devices tab: live banner preview (your AirPods' real battery, or a sample), Rings / Compact cards |
 | `Slide/Display/BrightnessController.swift` | DisplayServices via dlopen, built-in display only |
 | `Slide/HUD/HUDController.swift` | Non-activating panel; the hosting view exists only while the pill shows |
 | `Slide/HUD/PillView.swift` | The pill design and its animations |

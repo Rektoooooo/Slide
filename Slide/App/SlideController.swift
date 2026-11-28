@@ -56,6 +56,9 @@ final class SlideController {
         hud.present(kind: .volume, level: state.level, muted: state.muted, output: state.output, countsAsChange: false)
     }
 
+    /// The current output device, for the settings preview.
+    var currentDevice: DeviceInfo? { volume.currentDevice }
+
     /// Shows the device banner for the current output, for trying it from Settings.
     func previewBanner() {
         guard let device = volume.currentDevice, let state = volume.readState() else { return }

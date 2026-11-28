@@ -53,6 +53,8 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
       Bluetooth address from the CoreAudio device UID; one retry after 1.5 s
 - [x] Banner on output switch: Rings / Compact, icon bounce, rings fill, morph into the pill on a key press
 - [x] Devices tab: on/off, style, also on speakers, Show Banner; General back to 725 pt
+- [x] Devices tab previews the banner like the pill's styles: live stage over the wallpaper and Rings / Compact
+      cards (shared `StyleCard` with the presets); real AirPods and battery when connected, else a sample
 - [x] 35 tests; live captures with AirPods Pro 3; memory 24 → 28 MB, then flat over 20 switches; 0 % idle CPU
 - [ ] User: non-Apple Bluetooth headphones (single battery level), the Show Banner button
 
