@@ -36,7 +36,7 @@
 
 ## Install
 
-1. Download `Slide-1.0.0.dmg` from the [latest release](https://github.com/Rektoooooo/Slide/releases/latest).
+1. Download the DMG from the [latest release](https://github.com/Rektoooooo/Slide/releases/latest).
 2. Open it and drag Slide to Applications.
 3. Open Slide. The welcome window walks you through the rest, including the one permission it needs.
 
