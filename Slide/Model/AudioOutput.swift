@@ -144,3 +144,14 @@ enum BannerRule {
         return output != .speakers || onSpeakers
     }
 }
+
+extension DeviceInfo {
+    /// For previews when the current output reports no battery.
+    static let sampleAirPods = DeviceInfo(name: "AirPods Pro", output: .airPods(.pro), transport: AudioOutput.Transport.bluetooth,
+                                          bluetoothAddress: "00:00:00:00:00:00")
+}
+
+extension DeviceBattery {
+    static let sample = DeviceBattery(left: 80, right: 85, case: 60)
+    static let sampleLow = DeviceBattery(left: 18, right: 19, case: 40)
+}

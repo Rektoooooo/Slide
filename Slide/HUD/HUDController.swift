@@ -6,6 +6,8 @@ import SwiftUI
 struct BannerState: Equatable {
     var device: DeviceInfo
     var battery: DeviceBattery?
+    /// The low battery alert rather than a device switch.
+    var isLowBattery = false
 }
 
 /// What the pill currently shows, plus the transient bits (visibility, slim bar, stretch pulse, device banner).
@@ -14,6 +16,8 @@ final class HUDModel {
     private(set) var pill = PillState(kind: .volume, level: 0)
     /// Set while the device banner shows instead of the pill; a volume or brightness change replaces it.
     private(set) var banner: BannerState?
+    /// Set for a showing in island mode, on a screen with a camera cutout; nil for the bottom pill.
+    var island: IslandGeometry?
     var isShown = false
     private(set) var isDragging = false
     /// Increments each time the user presses past an end.
@@ -38,8 +42,8 @@ final class HUDModel {
         }
     }
 
-    func showBanner(_ device: DeviceInfo) {
-        banner = BannerState(device: device)
+    func showBanner(_ device: DeviceInfo, battery: DeviceBattery? = nil, lowBattery: Bool = false) {
+        banner = BannerState(device: device, battery: battery, isLowBattery: lowBattery)
     }
 
     /// Fills in the battery, if the banner still shows that device.
@@ -103,6 +107,8 @@ final class HUDController {
     private static let idleDelay: Duration = .milliseconds(1500)
     /// The banner has more to read, so it stays up longer.
     private static let bannerDelay: Duration = .milliseconds(3000)
+    /// The low battery alert stays a little longer still.
+    private static let alertDelay: Duration = .milliseconds(4000)
     /// A little longer than LivePillView's hide animation, so the teardown never cuts it off.
     private static let fadeDuration: Duration = .milliseconds(300)
     /// Gap between the pill and the bottom of the visible screen area (above the Dock). The settings preview uses it too.
@@ -117,12 +123,13 @@ final class HUDController {
         show(hideAfter: Self.idleDelay)
     }
 
-    /// The device banner. The pill underneath is set too, so a key press morphs into the right level.
-    func presentDevice(_ device: DeviceInfo, level: Double, muted: Bool) {
+    /// The device banner, or the low battery alert. The pill underneath is set too, so a key press morphs into the
+    /// right level.
+    func presentDevice(_ device: DeviceInfo, level: Double, muted: Bool, battery: DeviceBattery? = nil, lowBattery: Bool = false) {
         model.apply(kind: .volume, level: level, muted: muted, output: device.output, hit: nil, countsAsChange: false)
-        model.showBanner(device)
+        model.showBanner(device, battery: battery, lowBattery: lowBattery)
         holdsBanner = true
-        show(hideAfter: Self.bannerDelay)
+        show(hideAfter: lowBattery ? Self.alertDelay : Self.bannerDelay)
     }
 
     func updateBattery(_ battery: DeviceBattery, for address: String) {
@@ -136,9 +143,13 @@ final class HUDController {
         self.panel = panel
         if panel.contentView == nil || !panel.isVisible {
             model.isShown = false
+            // Island or pill is decided once per showing, on the screen with the mouse.
+            model.island = Prefs.position == .island ? Self.screenWithMouse().flatMap(IslandGeometry.from(screen:)) : nil
+            panel.level = model.island != nil ? Self.islandLevel : .statusBar
             panel.contentView = NSHostingView(rootView: LivePillView(model: model))
             position(panel)
-            panel.ignoresMouseEvents = !Prefs.clickDrag
+            // The island ignores the mouse: clicks on the menu bar under it keep working.
+            panel.ignoresMouseEvents = model.island != nil || !Prefs.clickDrag
             panel.orderFrontRegardless()
             // One render at the hidden state first, so the appear spring has something to animate from.
             Task { @MainActor [model] in
@@ -175,12 +186,27 @@ final class HUDController {
         }
     }
 
-    /// Centred horizontally on the screen with the mouse, a little above the bottom of its visible area (the Dock).
-    private func position(_ panel: HUDPanel) {
+    /// Above the menu bar, which macOS 27 draws at level 26 (MenuBarAgent).
+    private static let islandLevel = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+
+    private static func screenWithMouse() -> NSScreen? {
         let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
-        guard let screen else { return }
+        return NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
+    }
+
+    /// Bottom pill: centred horizontally on the screen with the mouse, a little above the bottom of its visible area
+    /// (the Dock). Island: centred on the camera cutout, the panel's top at the top of the screen.
+    private func position(_ panel: HUDPanel) {
         let pad = HUDPanel.padding
+        if let island = model.island {
+            let size = NSSize(width: IslandMetrics.maxSize.width + 2 * pad,
+                              height: island.topInset + IslandMetrics.maxSize.height + pad)
+            let top = island.cutout.maxY + island.topInset
+            panel.setFrame(NSRect(x: island.cutout.midX - size.width / 2, y: top - size.height, width: size.width, height: size.height),
+                           display: false)
+            return
+        }
+        guard let screen = Self.screenWithMouse() else { return }
         let scale = Prefs.size
         let content = holdsBanner
             ? NSSize(width: max(PillMetrics.width, BannerMetrics.maxWidth), height: max(PillMetrics.height, BannerMetrics.height))
@@ -189,5 +215,12 @@ final class HUDController {
         let visible = screen.visibleFrame
         let origin = NSPoint(x: visible.midX - size.width / 2, y: visible.minY + Self.bottomMargin - pad)
         panel.setFrame(NSRect(origin: origin, size: size), display: false)
+    }
+}
+
+extension IslandGeometry {
+    @MainActor
+    static func from(screen: NSScreen) -> IslandGeometry? {
+        from(screenFrame: screen.frame, topLeft: screen.auxiliaryTopLeftArea, topRight: screen.auxiliaryTopRightArea)
     }
 }

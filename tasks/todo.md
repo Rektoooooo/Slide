@@ -89,3 +89,14 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 - [x] Concept A refined: 4:1 glass pill with a straight-edged fill (not a toggle), hand-drawn speaker and waves
       (no SF Symbols in app icons), colour glows behind the glass; Icon Composer `.icon`, compiled by actool
 - [x] Checked as macOS renders it (NSWorkspace) at 512/128/64/32 pt, light and dark; shown in the General footer
+
+## Low battery alert, island mode, real speaker in the icon (branch design/liquid-glass)
+
+- [x] Icon speaker is the real `speaker.wave.2.fill` (swap before any App Store release: SF Symbols licence)
+- [x] LowBatteryTracker (20 % / 10 %, re-arm above 25 %, seeded on connect) + 5-minute monitor while a Bluetooth output
+      is connected; no tight loop when a device reports no battery; Devices tab switch and Connected / Low battery preview
+- [x] Island mode: IslandGeometry from auxiliaryTopLeft/RightArea (59 x 34 pt on this Mac), black shape that opens
+      out of the cutout at window level 27; level wings, banner, low battery; Position setting in Appearance
+- [x] Island previews in Appearance and Devices (top-of-screen wallpaper crop); Appearance 848 pt bottom / 441 island
+- [x] 43 tests; live captures; memory 52 MB flat with Settings open, 0 % idle CPU
+- [ ] User: island alignment with the real cutout, a real low battery alert

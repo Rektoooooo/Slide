@@ -11,6 +11,8 @@ final class SlideController {
     private let hud = HUDController()
     private var started = false
     private var batteryTask: Task<Void, Never>?
+    private var monitorTask: Task<Void, Never>?
+    private var lowBattery = LowBatteryTracker()
 
     /// The volume for the menu bar icon.
     let status = VolumeStatus()
@@ -36,8 +38,10 @@ final class SlideController {
             } else if !Prefs.paused {
                 hud.present(kind: .volume, level: state.level, muted: state.muted, output: state.output)
             }
+            monitorBattery(of: device)
         }
         volume.start()
+        monitorBattery(of: volume.currentDevice)
         if let state = volume.readState() { status.update(level: state.level, muted: state.muted) }
 
         hud.model.onDrag = { [weak self] fraction in self?.dragged(to: fraction) }
@@ -59,10 +63,43 @@ final class SlideController {
     /// The current output device, for the settings preview.
     var currentDevice: DeviceInfo? { volume.currentDevice }
 
-    /// Shows the device banner for the current output, for trying it from Settings.
-    func previewBanner() {
-        guard let device = volume.currentDevice, let state = volume.readState() else { return }
-        showBanner(for: device, state: state)
+    /// Shows the device banner for the current output, for trying it from Settings. The low battery look uses sample
+    /// levels, so it can be seen without draining a pair.
+    func previewBanner(lowBattery: Bool = false) {
+        guard let state = volume.readState() else { return }
+        if lowBattery {
+            let device = volume.currentDevice.flatMap { $0.bluetoothAddress == nil ? nil : $0 } ?? .sampleAirPods
+            hud.presentDevice(device, level: state.level, muted: state.muted, battery: .sampleLow, lowBattery: true)
+        } else if let device = volume.currentDevice {
+            showBanner(for: device, state: state)
+        }
+    }
+
+    /// While Bluetooth headphones are the output, reads their battery every 5 minutes and raises the low battery
+    /// alert at 20 % and 10 %. The first reading only seeds the tracker: the connect banner already shows it.
+    private func monitorBattery(of device: DeviceInfo?) {
+        monitorTask?.cancel()
+        monitorTask = nil
+        guard let device, let address = device.bluetoothAddress else { return }
+        monitorTask = Task { @MainActor [weak self] in
+            var seeded = false
+            var firstPass = true
+            while !Task.isCancelled {
+                // Every reading after the first waits, failed ones included: no tight loop for a device that never
+                // reports a battery.
+                if !firstPass { try? await Task.sleep(for: .seconds(300)) }
+                firstPass = false
+                guard !Task.isCancelled, let self else { return }
+                guard let battery = await BatteryReader.read(address: address), let buds = battery.buds else { continue }
+                if !seeded {
+                    lowBattery.seed(level: buds)
+                    seeded = true
+                } else if lowBattery.check(level: buds) != nil, Prefs.lowBatteryAlert, !Prefs.paused,
+                          let state = volume.readState() {
+                    hud.presentDevice(device, level: state.level, muted: state.muted, battery: battery, lowBattery: true)
+                }
+            }
+        }
     }
 
     /// The banner first, then its battery once read: right after a pair connects the level can take a second or

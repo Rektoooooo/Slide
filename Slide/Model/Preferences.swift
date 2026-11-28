@@ -20,6 +20,8 @@ enum PrefKey {
     static let deviceBanner = "deviceBanner"
     static let bannerStyle = "bannerStyle"
     static let bannerOnSpeakers = "bannerOnSpeakers"
+    static let lowBatteryAlert = "lowBatteryAlert"
+    static let position = "position"
 }
 
 /// Which Liquid Glass the pill's track uses.
@@ -38,6 +40,14 @@ enum BannerStyle: String, CaseIterable, Sendable {
     case compact
 }
 
+/// Where the HUD shows.
+enum HUDPosition: String, CaseIterable, Sendable {
+    /// The glass pill above the Dock.
+    case bottom
+    /// A black island growing out of the camera cutout, on screens that have one.
+    case island
+}
+
 /// One source for the defaults, shared by `@AppStorage` and `Prefs`.
 enum PrefDefault {
     static let paused = false
@@ -54,6 +64,8 @@ enum PrefDefault {
     static let deviceBanner = true
     static let bannerStyle = BannerStyle.rings
     static let bannerOnSpeakers = true
+    static let lowBatteryAlert = true
+    static let position = HUDPosition.bottom
 }
 
 /// Reads settings outside SwiftUI (the key handler and the panel).
@@ -74,6 +86,8 @@ enum Prefs {
             PrefKey.deviceBanner: PrefDefault.deviceBanner,
             PrefKey.bannerStyle: PrefDefault.bannerStyle.rawValue,
             PrefKey.bannerOnSpeakers: PrefDefault.bannerOnSpeakers,
+            PrefKey.lowBatteryAlert: PrefDefault.lowBatteryAlert,
+            PrefKey.position: PrefDefault.position.rawValue,
         ])
     }
 
@@ -84,6 +98,10 @@ enum Prefs {
     static var brightnessHUD: Bool { UserDefaults.standard.bool(forKey: PrefKey.brightnessHUD) }
     static var deviceBanner: Bool { UserDefaults.standard.bool(forKey: PrefKey.deviceBanner) }
     static var bannerOnSpeakers: Bool { UserDefaults.standard.bool(forKey: PrefKey.bannerOnSpeakers) }
+    static var lowBatteryAlert: Bool { UserDefaults.standard.bool(forKey: PrefKey.lowBatteryAlert) }
+    static var position: HUDPosition {
+        HUDPosition(rawValue: UserDefaults.standard.string(forKey: PrefKey.position) ?? "") ?? PrefDefault.position
+    }
     static var size: Double {
         let value = UserDefaults.standard.double(forKey: PrefKey.size)
         return value > 0 ? value : PrefDefault.size

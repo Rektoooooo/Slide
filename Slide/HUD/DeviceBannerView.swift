@@ -19,7 +19,8 @@ struct DeviceBannerView: View {
 
     private var device: DeviceInfo { banner.device }
     private var scale: CGFloat { style.size }
-    private var subtitle: String { device.bluetoothAddress != nil ? "Connected" : "Sound output" }
+    private var subtitle: String { banner.subtitle }
+    private var subtitleColor: Color { banner.isLowBattery ? .red : .white.opacity(0.6) }
 
     var body: some View {
         let shape = Capsule(style: .continuous)
@@ -37,10 +38,10 @@ struct DeviceBannerView: View {
                 switch layout {
                 case .rings:
                     Text(subtitle)
-                        .font(.system(size: 11 * scale, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .font(.system(size: 11 * scale, weight: banner.isLowBattery ? .semibold : .medium, design: .rounded))
+                        .foregroundStyle(subtitleColor)
                 case .compact:
-                    CompactBattery(battery: banner.battery, fallback: subtitle, scale: scale)
+                    CompactBattery(battery: banner.battery, fallback: subtitle, lowBattery: banner.isLowBattery, scale: scale)
                 }
             }
             if layout == .rings, let battery = banner.battery {
@@ -86,7 +87,7 @@ struct DeviceBannerView: View {
 }
 
 /// A ring that fills to the battery level when it appears, with the device's or the case's glyph inside.
-private struct BatteryRing: View {
+struct BatteryRing: View {
     var level: Int
     var symbol: String
     var scale: CGFloat
@@ -122,15 +123,16 @@ private struct BatteryRing: View {
 }
 
 /// The compact layout's second line: a battery icon and the level, then the case.
-private struct CompactBattery: View {
+struct CompactBattery: View {
     var battery: DeviceBattery?
     var fallback: String
+    var lowBattery = false
     var scale: CGFloat
 
     var body: some View {
         HStack(spacing: 10 * scale) {
             if let buds = battery?.buds {
-                Label("\(buds)%", systemImage: BatteryColor.symbol(buds))
+                Label(lowBattery ? "Low battery \(buds)%" : "\(buds)%", systemImage: BatteryColor.symbol(buds))
                     .foregroundStyle(BatteryColor.of(buds))
                     .transition(.opacity)
             }
@@ -150,8 +152,14 @@ private struct CompactBattery: View {
 }
 
 enum BatteryColor {
-    /// Green, or orange at 20 % and below, as iOS does.
-    static func of(_ level: Int) -> Color { level <= 20 ? .orange : .green }
+    /// Green; orange at 20 % and below; red at 10 % and below.
+    static func of(_ level: Int) -> Color {
+        switch level {
+        case ...10: .red
+        case ...20: .orange
+        default: .green
+        }
+    }
 
     static func symbol(_ level: Int) -> String {
         switch level {

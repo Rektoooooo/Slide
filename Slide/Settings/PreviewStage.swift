@@ -108,15 +108,26 @@ enum Wallpaper {
     /// read off the main thread, so a pending permission prompt can't freeze the window.
     @MainActor
     static func bottomCentre(crop: CGSize) async -> WallpaperCrop? {
+        await centre(crop: crop, fromTop: false)
+    }
+
+    /// The same from the top of the screen, behind the menu bar and the island.
+    @MainActor
+    static func topCentre(crop: CGSize) async -> WallpaperCrop? {
+        await centre(crop: crop, fromTop: true)
+    }
+
+    @MainActor
+    private static func centre(crop: CGSize, fromTop: Bool) async -> WallpaperCrop? {
         guard let screen = NSScreen.main, let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return nil }
         let screenSize = screen.frame.size
         let scale = screen.backingScaleFactor
         return await Task.detached(priority: .userInitiated) {
-            render(url: url, screen: screenSize, crop: crop, scale: scale)
+            render(url: url, screen: screenSize, crop: crop, scale: scale, fromTop: fromTop)
         }.value
     }
 
-    nonisolated private static func render(url: URL, screen: CGSize, crop: CGSize, scale: CGFloat) -> WallpaperCrop? {
+    nonisolated private static func render(url: URL, screen: CGSize, crop: CGSize, scale: CGFloat, fromTop: Bool) -> WallpaperCrop? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let full = pixelSize(source) else { return nil }
         // Downsample only to the size the screen shows it at (aspect fill), never below: wallpapers are often far
@@ -135,8 +146,10 @@ enum Wallpaper {
         let visibleHeight = screen.height * scale / fill
         let cropWidth = min(imageWidth, crop.width * scale / fill)
         let cropHeight = min(visibleHeight, crop.height * scale / fill)
-        let bottom = (imageHeight + visibleHeight) / 2
-        let rect = CGRect(x: (imageWidth - cropWidth) / 2, y: bottom - cropHeight, width: cropWidth, height: cropHeight).integral
+        // CGImage rows run top to bottom: the visible part starts at `top`.
+        let top = (imageHeight - visibleHeight) / 2
+        let y = fromTop ? top : top + visibleHeight - cropHeight
+        let rect = CGRect(x: (imageWidth - cropWidth) / 2, y: y, width: cropWidth, height: cropHeight).integral
         guard let cropped = image.cropping(to: rect) else { return nil }
         return WallpaperCrop(image: cropped, size: CGSize(width: rect.width * fill / scale, height: rect.height * fill / scale))
     }
@@ -161,6 +174,8 @@ struct StyleCard<Preview: View>: View {
     var pillBottom: CGFloat
     var scale: CGFloat = 0.55
     var height: CGFloat = 52
+    /// Island cards show the top of the screen; `pillBottom` is then the gap from the top.
+    var anchorTop = false
     @ViewBuilder var preview: (CGFloat) -> Preview
 
     @State private var isHovered = false
@@ -172,9 +187,11 @@ struct StyleCard<Preview: View>: View {
             Color.clear
                 .frame(height: height)
                 .frame(maxWidth: .infinity)
-                .overlay(alignment: .bottom) { StageBackground(backdrop: backdrop, wallpaper: wallpaper, scale: scale) }
-                .overlay(alignment: .bottom) {
-                    preview(scale).padding(.bottom, pillBottom * scale)
+                .overlay(alignment: anchorTop ? .top : .bottom) {
+                    StageBackground(backdrop: backdrop, wallpaper: wallpaper, scale: scale)
+                }
+                .overlay(alignment: anchorTop ? .top : .bottom) {
+                    preview(scale).padding(anchorTop ? .top : .bottom, pillBottom * scale)
                 }
                 .clipShape(shape)
                 .overlay {
@@ -192,5 +209,35 @@ struct StyleCard<Preview: View>: View {
         .onHover { hovering in withAnimation(.smooth(duration: 0.2)) { isHovered = hovering } }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// The island preview: the top of the screen at real size (wallpaper and menu bar strip) with the island open, as it
+/// sits around the camera.
+struct IslandStage: View {
+    var backdrop: StageBackdrop
+    var wallpaper: WallpaperCrop?
+    var geometry: IslandGeometry
+    var content: IslandContent
+    var showValue: Bool
+    var bannerLayout: BannerStyle
+
+    var body: some View {
+        Color.clear
+            .frame(height: PreviewStage.height)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .top) { StageBackground(backdrop: backdrop, wallpaper: wallpaper) }
+            .overlay(alignment: .top) {
+                // The menu bar strip, slightly darkened like the real one over a wallpaper.
+                Rectangle().fill(.black.opacity(0.18)).frame(height: geometry.stripHeight)
+            }
+            .overlay(alignment: .top) {
+                IslandView(content: content, isOpen: true, cutout: geometry.cutout.size, showValue: showValue,
+                           bannerLayout: bannerLayout)
+                    .padding(.top, geometry.topInset)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .animation(.spring(duration: 0.42, bounce: 0.22), value: content)
+            .animation(.smooth(duration: 0.3), value: backdrop)
     }
 }

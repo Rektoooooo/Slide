@@ -51,6 +51,17 @@ Tabs use their natural height with scrolling off. A 941 pt tab only just fit a 1
 off its bottom.
 **Rule:** keep each tab under about 850 pt, and give a growing feature its own tab rather than stacking sections.
 
+## Killing an app launched with arguments (2026-11-28)
+`pkill -f "^…/Slide$"` doesn't match a copy started with `--demo-banner …`. The old copy kept running, and the next
+`open` only re-opened it (showing Settings), so the demo never ran.
+**Rule:** match without the `$` anchor, and wait for `pgrep` to come back empty before relaunching.
+
+## Island over the menu bar (2026-11-28)
+- **Cutout:** macOS reports only its left and right edges (`auxiliaryTopLeftArea` / `auxiliaryTopRightArea`), not
+  its height.
+- **Level:** the menu bar is drawn at level 26, so the island's panel needs level 27 (main menu + 3).
+- **Mouse:** the panel must ignore the mouse, or the menu bar under it stops taking clicks.
+
 ## Restoring settings after a scripted test (2026-11-28)
 `defaults import` merges keys; it does not replace the domain. Keys written during the test survive it.
 **Rule:** `defaults export` first. Afterwards, `defaults delete` every key the test wrote that the backup doesn't

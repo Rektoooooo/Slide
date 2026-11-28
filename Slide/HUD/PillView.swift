@@ -174,8 +174,32 @@ struct LivePillView: View {
     }
 
     var body: some View {
+        Group {
+            if let island = model.island {
+                IslandView(content: model.banner.map { .banner($0) } ?? .level(model.pill), isOpen: model.isShown,
+                           cutout: island.cutout.size, showValue: showValue, bannerLayout: bannerStyle, stretch: stretch)
+                    // Springs open out of the cutout; closes quickly, back into it.
+                    .animation(model.isShown ? .spring(duration: 0.45, bounce: 0.3) : .smooth(duration: 0.24), value: model.isShown)
+                    .animation(.spring(duration: 0.42, bounce: 0.22), value: model.banner == nil)
+                    .animation(.smooth(duration: 0.25), value: model.pill)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, island.topInset)
+            } else {
+                glassPill
+            }
+        }
+        .onChange(of: model.bandPulse) {
+            withAnimation(.spring(duration: 0.12, bounce: 0.4)) { stretch = 1.04 }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(120))
+                withAnimation(.spring(duration: 0.35, bounce: 0.45)) { stretch = 1 }
+            }
+        }
+    }
+
+    private var glassPill: some View {
         let width = PillMetrics.width * size
-        GlassEffectContainer {
+        return GlassEffectContainer {
             if model.isShown {
                 // The same glass identity for both, so a key press during the banner morphs it into the pill.
                 if let banner = model.banner {
@@ -200,13 +224,6 @@ struct LivePillView: View {
         .animation(.spring(duration: 0.4, bounce: 0.18), value: model.banner == nil)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(HUDPanel.padding)
-        .onChange(of: model.bandPulse) {
-            withAnimation(.spring(duration: 0.12, bounce: 0.4)) { stretch = 1.04 }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(120))
-                withAnimation(.spring(duration: 0.35, bounce: 0.45)) { stretch = 1 }
-            }
-        }
     }
 
     private func drag(width: CGFloat) -> some Gesture {

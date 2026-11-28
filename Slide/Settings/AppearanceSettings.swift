@@ -44,12 +44,19 @@ struct AppearanceSettings: View {
     @AppStorage(PrefKey.bordered) private var bordered = PrefDefault.bordered
     @AppStorage(PrefKey.showValue) private var showValue = PrefDefault.showValue
     @AppStorage(PrefKey.size) private var size = PrefDefault.size
+    @AppStorage(PrefKey.position) private var position = PrefDefault.position
+    @AppStorage(PrefKey.bannerStyle) private var bannerStyle = PrefDefault.bannerStyle
 
     @State private var previewKind = PreviewKind.volume
     @State private var previewLevel = 0.55
     @AppStorage(PrefKey.previewBackdrop) private var backdrop = StageBackdrop.wallpaper
     @State private var wallpaper: WallpaperCrop?
+    @State private var topWallpaper: WallpaperCrop?
     @State private var pillBottom = HUDController.bottomMargin
+    /// The main screen's camera cutout; nil on a Mac without one, which hides the Position setting.
+    @State private var island: IslandGeometry?
+
+    private var islandMode: IslandGeometry? { position == .island ? island : nil }
 
     private var look: PillLook {
         PillLook(glass: glass, contrast: contrast, bordered: bordered, showValue: showValue)
@@ -62,9 +69,15 @@ struct AppearanceSettings: View {
     var body: some View {
         Form {
             Section {
-                PreviewStage(backdrop: backdrop, wallpaper: wallpaper, pillBottom: pillBottom,
-                             state: previewKind.state(level: previewLevel),
-                             style: style(size: size, interactive: true)) { previewLevel = $0 }
+                if let islandMode {
+                    IslandStage(backdrop: backdrop, wallpaper: topWallpaper, geometry: islandMode,
+                                content: .level(previewKind.state(level: previewLevel)), showValue: showValue,
+                                bannerLayout: bannerStyle)
+                } else {
+                    PreviewStage(backdrop: backdrop, wallpaper: wallpaper, pillBottom: pillBottom,
+                                 state: previewKind.state(level: previewLevel),
+                                 style: style(size: size, interactive: true)) { previewLevel = $0 }
+                }
                 HStack {
                     Picker("Preview", selection: $previewKind) {
                         ForEach(PreviewKind.allCases) { kind in
@@ -79,22 +92,63 @@ struct AppearanceSettings: View {
                         }
                     }
                     .fixedSize()
+                    Button("Show on Screen") { SlideController.shared.showOnScreen() }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                HStack {
-                    Label("Drag the pill to try a level", systemImage: "hand.draw")
+            }
+
+            if islandMode != nil {
+                Section {
+                    positionPicker
+                    Toggle("Show value", isOn: $showValue)
+                } footer: {
+                    Text("The island is black like the camera cutout, so the glass styles apply to the bottom pill only. On a screen without a cutout, the bottom pill shows.")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Show on Screen") { SlideController.shared.showOnScreen() }
                 }
             }
 
+            if islandMode == nil {
+                pillSections
+            }
+        }
+        .formStyle(.grouped)
+        // The tab takes its natural height; the window sizes to it instead of scrolling.
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 500)
+        .animation(.smooth(duration: 0.3), value: look)
+        .animation(.smooth(duration: 0.3), value: position)
+        .task(id: position) {
+            pillBottom = ScreenGeometry.pillBottom
+            island = NSScreen.main.flatMap(IslandGeometry.from(screen:))
+            let crop = CGSize(width: 480, height: PreviewStage.height)
+            if position == .island, island != nil {
+                if topWallpaper == nil { topWallpaper = await Wallpaper.topCentre(crop: crop) }
+            } else if wallpaper == nil {
+                wallpaper = await Wallpaper.bottomCentre(crop: crop)
+            }
+        }
+    }
+
+    private var positionPicker: some View {
+        Picker("Position", selection: $position) {
+            Text("Bottom").tag(HUDPosition.bottom)
+            Text("Island").tag(HUDPosition.island)
+        }
+        .pickerStyle(.segmented)
+    }
+
+    /// The glass pill's styles and settings; hidden in island mode, where they don't apply.
+    @ViewBuilder
+    private var pillSections: some View {
             Section("Style") {
                 PresetGrid(current: look, backdrop: backdrop, wallpaper: wallpaper, pillBottom: pillBottom)
             }
 
             Section("Customize") {
+                if island != nil { positionPicker }
                 Picker("Glass", selection: $glass) {
                     Text("Regular").tag(GlassStyle.regular)
                     Text("Clear").tag(GlassStyle.clear)
@@ -119,17 +173,6 @@ struct AppearanceSettings: View {
                 Toggle("Bordered", isOn: $bordered)
                 Toggle("Show value", isOn: $showValue)
             }
-        }
-        .formStyle(.grouped)
-        // The tab takes its natural height; the window sizes to it instead of scrolling.
-        .scrollDisabled(true)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(width: 500)
-        .animation(.smooth(duration: 0.3), value: look)
-        .task {
-            pillBottom = ScreenGeometry.pillBottom
-            wallpaper = await Wallpaper.bottomCentre(crop: CGSize(width: 480, height: PreviewStage.height))
-        }
     }
 }
 

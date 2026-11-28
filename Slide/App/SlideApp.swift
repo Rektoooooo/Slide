@@ -24,6 +24,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         SlideController.shared.start()
         MenuBarController.shared.start()
+        // Testing aid: `--demo-banner low-battery` (or `connected`) shows that banner once after launch.
+        let args = CommandLine.arguments
+        if let index = args.firstIndex(of: "--demo-banner"), args.indices.contains(index + 1) {
+            let lowBattery = args[index + 1] == "low-battery"
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                SlideController.shared.previewBanner(lowBattery: lowBattery)
+            }
+        }
     }
 
     /// Launching Slide again while it runs (Spotlight, Finder) opens Settings: there's no Dock icon to click, and

@@ -65,6 +65,10 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - [ ] Other headphones show the headphones icon; switching back to the speakers shows speaker waves.
 - [x] Device banner on output switches: Rings and Compact, battery from `system_profiler` (AirPods Pro 3 checked
       live, buds and case), morph into the pill on a key press, nothing while paused, speakers optional.
+- [x] Island mode on the MacBook Pro's floating camera cutout (59 pt, centred at x = 756): level wings and banner,
+      captured live. Still needs your eyes: does the black island line up with the cutout?
+- [x] Low battery alert (rings and compact, bottom and island) via `--demo-banner low-battery`; thresholds unit-tested.
+- [ ] Low battery alert on a real pair draining past 20 %.
 - [ ] Device banner with non-Apple Bluetooth headphones (single battery key not seen on real hardware yet).
 - [x] Menu bar icon follows the volume and mute; Show in menu bar hides it. Hidden, Slide keeps working and
       relaunching opens Settings.
@@ -86,6 +90,9 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - The minimize threshold slims the pill on change N+1. Change `Level.swift` to `>=` if it should happen on change N.
 - The pill only shows for brightness changes made with the keys, not for auto-brightness.
 - The brightness keys always control the built-in display. An external monitor stays with BetterDisplay.
+- **Before an App Store release:** the app icon's speaker (`Slide/AppIcon.icon/Assets/speaker.png`) is the real
+  `speaker.wave.2.fill`, which Apple's SF Symbols licence doesn't allow in app icons. Replace it with an original
+  drawing first.
 - Release: once tested, run `Scripts/release.sh` (notarized zip + DMG), then create a GitHub release.
 
 ## Map of the code
@@ -101,6 +108,9 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/Audio/DeviceBattery.swift` | Battery of Bluetooth audio from `system_profiler -json` (no permission prompt) |
 | `Slide/HUD/DeviceBannerView.swift` | The device banner: Rings or Compact, same glass as the pill |
 | `Slide/AppIcon.icon` | App icon (Icon Composer): glass pill with a hand-drawn speaker over indigo glows |
+| `Slide/Model/LowBatteryTracker.swift` | When the low battery alert fires (20 %, 10 %, re-arm above 25 %), tested |
+| `Slide/Model/IslandGeometry.swift` | The camera cutout from the menu bar areas macOS reports, tested |
+| `Slide/HUD/IslandView.swift` | Island mode: a black shape that opens out of the cutout (level wings or banner) |
 | `Slide/Settings/DevicesSettings.swift` | Devices tab: live banner preview (your AirPods' real battery, or a sample), Rings / Compact cards |
 | `Slide/Display/BrightnessController.swift` | DisplayServices via dlopen, built-in display only |
 | `Slide/HUD/HUDController.swift` | Non-activating panel; the hosting view exists only while the pill shows |
