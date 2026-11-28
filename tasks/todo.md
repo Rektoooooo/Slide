@@ -135,4 +135,5 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
       ~/Developer/Slide-history-backup.bundle
 - [x] Notarized and stapled DMG (Gatekeeper accepts a quarantined copy); repo public; release v1.0.0 at fad9ca3
 - [x] User: downloaded the DMG in a browser; it opens cleanly (confirmed 2026-11-28)
+- [x] 1.0.1: the AirPods banner on the Extras step is no longer cropped (intro mask now only during the intro); notarized, released at 44af829
 - [ ] README screenshots at 2x and the island, on the built-in screen
