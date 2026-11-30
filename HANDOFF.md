@@ -72,7 +72,8 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - [x] Charging banner: plug-in ("Charging · 1 h 25 min until full", or "Plugged In · Charging on hold" at the charge
       limit) and unplug ("On Battery · 3 h 10 min left", or "About … left" from the live current draw), bottom and
       island, Rings and Compact, via `--demo-power plugged|unplugged`. Real plug cycles reach Slide (IOKit).
-- [ ] The charging banner on a real plug-in, seen by the user at the bottom, and the time-left text after a few minutes on battery.
+- [x] The charging banner on a real plug-in and unplug, seen by the user at the bottom (2026-11-30).
+- [ ] The time-left text after a few minutes on battery (macOS's figure replacing the estimate).
 - [x] Microphone: ⌃⌥M mutes/unmutes with the pill (tested by the user), external mutes show it too, crossed-out
       mic in the menu bar while muted. Caps Lock pill on/off. Both at the bottom; island captured earlier on the
       built-in screen only (it falls back to the bottom pill on screens without a cutout).

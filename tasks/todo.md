@@ -145,4 +145,4 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 - [x] 72 tests; captures of power and device banners in bottom and island, Rings and Compact (no regressions)
 - [x] macOS 27 island: AirPods capsule off via DisableCenterHUD (kept on, user's choice); Control Center's charging
       banner draws above level 2500, so it can't be covered
-- [ ] User: Slide's banner on a real plug-in and unplug at the bottom
+- [x] User: Slide's banner showed at the bottom on real plug-ins and unplugs (confirmed 2026-11-30)
