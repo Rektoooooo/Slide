@@ -116,6 +116,13 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - **Control Center's charging banner can't be covered:** test windows at levels 101, 1000, 1500, 2000 and 2500
   over it were all hidden while it showed (2026-11-30). So in Island position macOS's banner can show next to
   Slide's, and in Bottom position it shows at the notch.
+- **…nor switched off, as far as found:** internally it's the *low battery* banner (`LowBatterySystemBannerContent`,
+  logged as "show low battery banner … level: 0.8" on plug-in).
+  - Control Center's internal `CenterSystemBanners` (`com.apple.controlcenter`, ordinary preferences, no
+    protected-store move) had no effect on it. It was reverted with `defaults delete` plus `killall ControlCenter`,
+    and the undo was checked.
+  - `ShowLowBatteryNotification` is the classic notification, not this banner.
+  - `BatteryWarningsDisabled` would silence the Mac's real low-battery warnings, so it wasn't tried.
 
 ## Known open points
 - The minimize threshold slims the pill on change N+1. Change `Level.swift` to `>=` if it should happen on change N.
