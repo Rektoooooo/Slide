@@ -128,6 +128,9 @@ struct HUDDemo: View {
             StatusPillView(state: status, style: style)
                 .id(status.kind)
                 .transition(.blurReplace)
+        case let .power(power):
+            PowerBannerView(power: power, style: style, layout: bannerLayout)
+                .transition(.blurReplace)
         }
     }
 }

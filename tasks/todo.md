@@ -137,3 +137,12 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 - [x] User: downloaded the DMG in a browser; it opens cleanly (confirmed 2026-11-28)
 - [x] 1.0.1: the AirPods banner on the Extras step is no longer cropped (intro mask now only during the intro); notarized, released at 44af829
 - [ ] README screenshots at 2x and the island, on the built-in screen
+
+## Charging banner (main)
+
+- [x] PowerState (phases, text, estimate; 8 tests), PowerMonitor (IOKit power sources + AppleSmartBattery), shared
+      BannerLayout for the device and power banners, HUD power case, Indicators "Charging banner" switch and preview
+- [x] 72 tests; captures of power and device banners in bottom and island, Rings and Compact (no regressions)
+- [x] macOS 27 island: AirPods capsule off via DisableCenterHUD (kept on, user's choice); Control Center's charging
+      banner draws above level 2500, so it can't be covered
+- [ ] User: Slide's banner on a real plug-in and unplug at the bottom

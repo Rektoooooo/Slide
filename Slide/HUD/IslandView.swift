@@ -8,6 +8,8 @@ enum IslandContent: Equatable {
     case banner(BannerState)
     /// Caps Lock or the microphone: icon on the left of the camera, state on the right.
     case status(StatusState)
+    /// Plugged in or unplugged, below the camera like the device banner.
+    case power(PowerState)
 }
 
 enum IslandMetrics {
@@ -29,8 +31,10 @@ struct IslandView: View {
     var stretch: CGFloat = 1
 
     private var isBanner: Bool {
-        if case .banner = content { return true }
-        return false
+        switch content {
+        case .banner, .power: true
+        case .level, .status: false
+        }
     }
 
     private var size: CGSize {
@@ -53,6 +57,8 @@ struct IslandView: View {
                         IslandBanner(banner: banner, layout: bannerLayout, cutout: cutout)
                     case let .status(status):
                         IslandStatus(state: status, cutout: cutout)
+                    case let .power(power):
+                        IslandPowerBanner(power: power, layout: bannerLayout, cutout: cutout)
                     }
                 }
                 .transition(.opacity)
@@ -141,58 +147,104 @@ private struct IslandBar: View {
     }
 }
 
-/// The banner below the camera: device icon, name, and the battery as rings or a compact line.
+/// The island's banner shape, shared by the device and power banners: below the camera, an icon that bounces in, a
+/// title over a detail line, and an optional trailing view (the battery rings).
+private struct IslandBannerLayout<Detail: View, Trailing: View>: View {
+    var symbol: String
+    var symbolColor: Color = .white
+    var title: String
+    var cutout: CGSize
+    @ViewBuilder var detail: Detail
+    @ViewBuilder var trailing: Trailing
+
+    @State private var bounce = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: cutout.height)
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 26, weight: .medium))
+                    .foregroundStyle(symbolColor)
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce.up, value: bounce)
+                    .frame(width: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    detail
+                }
+                Spacer(minLength: 6)
+                trailing
+            }
+            .padding(.horizontal, 18)
+            .frame(maxHeight: .infinity)
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(220))
+            bounce += 1
+        }
+    }
+}
+
+/// The device banner below the camera: device icon, name, and the battery as rings or a compact line.
 private struct IslandBanner: View {
     var banner: BannerState
     var layout: BannerStyle
     var cutout: CGSize
 
-    @State private var bounce = 0
-
     var body: some View {
         let device = banner.device
-        VStack(spacing: 0) {
-            Color.clear.frame(height: cutout.height)
-            HStack(spacing: 12) {
-                Image(systemName: device.symbol)
-                    .font(.system(size: 26, weight: .medium))
-                    .foregroundStyle(.white)
-                    .symbolEffect(.bounce.up, value: bounce)
-                    .frame(width: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(device.name)
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    switch layout {
-                    case .rings:
-                        Text(banner.subtitle)
-                            .font(.system(size: 11, weight: banner.isLowBattery ? .semibold : .medium, design: .rounded))
-                            .foregroundStyle(banner.isLowBattery ? Color.red : Color.white.opacity(0.6))
-                    case .compact:
-                        CompactBattery(battery: banner.battery, fallback: banner.subtitle, lowBattery: banner.isLowBattery, scale: 1)
-                    }
-                }
-                Spacer(minLength: 6)
-                if layout == .rings, let battery = banner.battery {
-                    HStack(spacing: 8) {
-                        if let buds = battery.buds { BatteryRing(level: buds, symbol: device.symbol, scale: 0.9) }
-                        if let caseLevel = battery.case, let caseSymbol = device.caseSymbol {
-                            BatteryRing(level: caseLevel, symbol: caseSymbol, scale: 0.9)
-                        }
-                    }
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-                }
+        IslandBannerLayout(symbol: device.symbol, title: device.name, cutout: cutout) {
+            switch layout {
+            case .rings:
+                Text(banner.subtitle)
+                    .font(.system(size: 11, weight: banner.isLowBattery ? .semibold : .medium, design: .rounded))
+                    .foregroundStyle(banner.isLowBattery ? Color.red : Color.white.opacity(0.6))
+            case .compact:
+                CompactBattery(battery: banner.battery, fallback: banner.subtitle, lowBattery: banner.isLowBattery, scale: 1)
             }
-            .padding(.horizontal, 18)
-            .frame(maxHeight: .infinity)
+        } trailing: {
+            if layout == .rings, let battery = banner.battery {
+                HStack(spacing: 8) {
+                    if let buds = battery.buds { BatteryRing(level: buds, symbol: device.symbol, scale: 0.9) }
+                    if let caseLevel = battery.case, let caseSymbol = device.caseSymbol {
+                        BatteryRing(level: caseLevel, symbol: caseSymbol, scale: 0.9)
+                    }
+                }
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
         }
         .animation(.spring(duration: 0.5, bounce: 0.2), value: banner.battery)
-        .task {
-            try? await Task.sleep(for: .milliseconds(220))
-            bounce += 1
+    }
+}
+
+/// The power banner below the camera: charging or on battery, the time, and the level.
+private struct IslandPowerBanner: View {
+    var power: PowerState
+    var layout: BannerStyle
+    var cutout: CGSize
+
+    var body: some View {
+        IslandBannerLayout(symbol: power.symbol, symbolColor: power.symbolColor, title: power.title, cutout: cutout) {
+            switch layout {
+            case .rings:
+                Text(power.subtitle)
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.6))
+                    .contentTransition(.opacity)
+            case .compact:
+                CompactPower(power: power, scale: 1)
+            }
+        } trailing: {
+            if layout == .rings {
+                BatteryRing(level: power.level, symbol: "laptopcomputer", scale: 0.9, color: power.ringColor)
+            }
         }
+        .animation(.smooth(duration: 0.3), value: power)
     }
 }
 

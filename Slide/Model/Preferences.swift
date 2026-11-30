@@ -30,6 +30,8 @@ enum PrefKey {
     static let micInMenuBar = "micInMenuBar"
     /// The welcome window has been finished or closed.
     static let hasOnboarded = "hasOnboarded"
+    /// The banner for plugging in and unplugging the charger.
+    static let powerBanner = "powerBanner"
 }
 
 /// Which Liquid Glass the pill's track uses.
@@ -81,6 +83,7 @@ enum PrefDefault {
     static let micShortcut = MicShortcut.controlOptionM
     static let micInMenuBar = true
     static let hasOnboarded = false
+    static let powerBanner = true
 }
 
 /// Reads settings outside SwiftUI (the key handler and the panel).
@@ -110,6 +113,7 @@ enum Prefs {
             PrefKey.micShortcut: PrefDefault.micShortcut.rawValue,
             PrefKey.micInMenuBar: PrefDefault.micInMenuBar,
             PrefKey.hasOnboarded: PrefDefault.hasOnboarded,
+            PrefKey.powerBanner: PrefDefault.powerBanner,
         ])
     }
 
@@ -127,6 +131,7 @@ enum Prefs {
     static var micShortcutEnabled: Bool { UserDefaults.standard.bool(forKey: PrefKey.micShortcutEnabled) }
     static var micInMenuBar: Bool { UserDefaults.standard.bool(forKey: PrefKey.micInMenuBar) }
     static var hasOnboarded: Bool { UserDefaults.standard.bool(forKey: PrefKey.hasOnboarded) }
+    static var powerBanner: Bool { UserDefaults.standard.bool(forKey: PrefKey.powerBanner) }
     static var micShortcut: MicShortcut {
         MicShortcut(rawValue: UserDefaults.standard.string(forKey: PrefKey.micShortcut) ?? "") ?? PrefDefault.micShortcut
     }

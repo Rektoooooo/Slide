@@ -12,6 +12,7 @@ final class SlideController {
     private let mic = MicrophoneController()
     private let capsLock = CapsLockMonitor()
     private let micHotKey = HotKey()
+    private let power = PowerMonitor()
     /// The shortcut currently registered, so a settings change re-registers only when it matters.
     private var registeredShortcut: MicShortcut?
     private var started = false
@@ -77,6 +78,14 @@ final class SlideController {
         }
         capsLock.start()
 
+        // Plugging in and unplugging the charger; the banner follows the battery while it shows.
+        power.onEvent = { [weak self] _, state in
+            guard let self, Prefs.powerBanner, !Prefs.paused else { return }
+            hud.presentPower(state)
+        }
+        power.onUpdate = { [weak self] state in self?.hud.updatePower(state) }
+        power.start()
+
         // Create the tap only once Accessibility is granted; before that the system refuses it.
         Task { @MainActor [tap] in
             await AccessibilityMonitor.shared.waitUntilTrusted(prompt: promptForAccess)
@@ -100,6 +109,14 @@ final class SlideController {
     func previewStatus(_ state: StatusState) {
         hud.presentStatus(state)
     }
+
+    /// Shows the power banner with sample values, for the Indicators settings and `--demo-power`.
+    func previewPower(pluggedIn: Bool) {
+        hud.presentPower(.sample(pluggedIn: pluggedIn))
+    }
+
+    /// Whether this Mac has a battery, for the Indicators settings.
+    var hasBattery: Bool { PowerMonitor.read() != nil }
 
     /// Registers the mute shortcut the settings ask for, or none.
     private func applyMicShortcut() {

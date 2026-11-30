@@ -38,6 +38,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 SlideController.shared.previewBanner(lowBattery: lowBattery)
             }
         }
+        // Testing aid: `--demo-power plugged` (or `unplugged`) shows the power banner once, with sample values.
+        if let index = args.firstIndex(of: "--demo-power"), args.indices.contains(index + 1) {
+            let pluggedIn = args[index + 1] == "plugged"
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                SlideController.shared.previewPower(pluggedIn: pluggedIn)
+            }
+        }
     }
 
     /// Launching Slide again while it runs (Spotlight, Finder) opens Settings, or the welcome window until that's

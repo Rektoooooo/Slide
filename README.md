@@ -26,6 +26,8 @@
 - **Island mode.** On a MacBook Pro with a camera notch, the HUD can grow out of the notch instead.
 - **Microphone mute from anywhere.** ⌃⌥M mutes and unmutes the mic in any app, with a crossed-out mic in the menu bar
   while you're muted. There's a Caps Lock pill too.
+- **A charging banner.** Plugging in shows the battery and the time until full; unplugging shows how long the
+  battery will last.
 - **A live menu bar icon** that follows the volume. Scroll on it to change the volume.
 - **Make it yours.** Five styles (Frosted, Smoked, Midnight, Clear, Minimal), or your own glass, contrast, size and
   border, previewed live in Settings.

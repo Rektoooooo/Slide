@@ -69,6 +69,10 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
       captured live; lines up with the real cutout (confirmed by the user, 2026-11-28).
 - [x] Low battery alert (rings and compact, bottom and island) via `--demo-banner low-battery`; thresholds unit-tested.
 - [ ] Low battery alert on a real pair draining past 20 %.
+- [x] Charging banner: plug-in ("Charging · 1 h 25 min until full", or "Plugged In · Charging on hold" at the charge
+      limit) and unplug ("On Battery · 3 h 10 min left", or "About … left" from the live current draw), bottom and
+      island, Rings and Compact, via `--demo-power plugged|unplugged`. Real plug cycles reach Slide (IOKit).
+- [ ] The charging banner on a real plug-in, seen by the user at the bottom, and the time-left text after a few minutes on battery.
 - [x] Microphone: ⌃⌥M mutes/unmutes with the pill (tested by the user), external mutes show it too, crossed-out
       mic in the menu bar while muted. Caps Lock pill on/off. Both at the bottom; island captured earlier on the
       built-in screen only (it falls back to the bottom pill on screens without a cutout).
@@ -90,6 +94,27 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - [ ] Idle cost after 5 min hidden: `top -pid $(pgrep -x Slide)` shows 0% CPU and memory stays flat. The hosting view
       is removed while the pill is hidden; see `tasks/lessons.md`.
 - [x] Memory stays flat after 30 quick volume changes (`footprint -p`). It was 23 MB on 2026-11-28.
+
+## macOS 27's own island (MenuBarAgent)
+- macOS 27 draws its notch HUDs inside **MenuBarAgent** (the process that draws the menu bar), not OSDUIHelper:
+  - **CenterHUD:** the AirPods volume capsule, plus its Live Activities.
+  - **Control Center "system banners":** the charging banner, the low battery banner, and the AirPods-connected
+    and AirPods low-battery indicators.
+  - Neither appears as a window in `CGWindowListCopyWindowInfo`.
+- **Keys:** Slide hides macOS's HUD for the keyboard keys by consuming them in its event tap. Volume changes from the
+  AirPods, and plugging in, go straight to macOS.
+- **`DisableCenterHUD`, a hidden MenuBarAgent setting, turns the CenterHUD off.** On this Mac it hid the AirPods
+  volume capsule; it doesn't hide Control Center's banners. The user chose to keep it on.
+  - Set with `defaults write com.apple.MenuBarAgent DisableCenterHUD -bool true`, then `killall MenuBarAgent`.
+  - On its next launch MenuBarAgent logs "Migrating preference DisableCenterHUD … to protected container" and
+    copies it, **once**, into `~/Library/Group Containers/com.apple.MenuBar`, which only Apple processes can write.
+    Writing `false` afterwards and restarting did not migrate, and the capsule stayed off.
+  - **Undo, untested:** delete the key (`defaults delete com.apple.MenuBarAgent DisableCenterHUD`) and the
+    protected copy in that group container (macOS asks the user's permission to touch it), then `killall MenuBarAgent`.
+  - Not mentioned in the README, because of that one-way step.
+- **Control Center's charging banner can't be covered:** test windows at levels 101, 1000, 1500, 2000 and 2500
+  over it were all hidden while it showed (2026-11-30). So in Island position macOS's banner can show next to
+  Slide's, and in Bottom position it shows at the notch.
 
 ## Known open points
 - The minimize threshold slims the pill on change N+1. Change `Level.swift` to `>=` if it should happen on change N.
@@ -118,6 +143,9 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/Keys/HotKey.swift`, `Slide/Keys/CapsLockMonitor.swift` | Global mute shortcut (Carbon); Caps Lock changes |
 | `Slide/Model/StatusState.swift` | Status pill states, mute strategy, shortcut presets (tested) |
 | `Slide/HUD/StatusPillView.swift` | The Caps Lock / microphone pill at the bottom (the island has its own) |
+| `Slide/Model/PowerState.swift` | Charging / on battery: phases, titles, time text, Slide's time-left estimate (tested) |
+| `Slide/Power/PowerMonitor.swift` | IOKit power sources (plug, unplug, live updates) and AppleSmartBattery's current draw |
+| `Slide/HUD/DeviceBannerView.swift` | `BannerLayout` shared by the device banner and the power banner (`PowerBannerView`) |
 | `Slide/Settings/IndicatorsSettings.swift` | Indicators tab: mute shortcut, menu bar mark, Caps Lock pill, preview |
 | `Slide/Settings/DevicesSettings.swift` | Devices tab: live banner preview (your AirPods' real battery, or a sample), Rings / Compact cards |
 | `Slide/Display/BrightnessController.swift` | DisplayServices via dlopen, built-in display only |

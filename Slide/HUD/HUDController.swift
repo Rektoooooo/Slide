@@ -18,6 +18,8 @@ final class HUDModel {
     private(set) var banner: BannerState?
     /// Set while a status pill (Caps Lock, microphone) shows; a volume or brightness change replaces it.
     private(set) var status: StatusState?
+    /// Set while the power banner (plugged in, unplugged) shows; a volume or brightness change replaces it.
+    private(set) var power: PowerState?
     /// Set for a showing in island mode, on a screen with a camera cutout; nil for the bottom pill.
     var island: IslandGeometry?
     var isShown = false
@@ -48,6 +50,7 @@ final class HUDModel {
         pill = PillState(kind: kind, level: level, muted: muted, output: output, minimized: minimized, bounce: bounce, quick: quick)
         banner = nil
         status = nil
+        power = nil
         if let hit {
             bandDirection = hit
             bandPulse += 1
@@ -57,11 +60,25 @@ final class HUDModel {
     func showBanner(_ device: DeviceInfo, battery: DeviceBattery? = nil, lowBattery: Bool = false) {
         banner = BannerState(device: device, battery: battery, isLowBattery: lowBattery)
         status = nil
+        power = nil
     }
 
     func showStatus(_ state: StatusState) {
         status = state
         banner = nil
+        power = nil
+    }
+
+    func showPower(_ state: PowerState) {
+        power = state
+        banner = nil
+        status = nil
+    }
+
+    /// Follows the battery while the power banner shows (macOS finishing its estimate, charging starting).
+    func updatePower(_ state: PowerState) {
+        guard power != nil else { return }
+        power = state
     }
 
     /// Fills in the battery, if the banner still shows that device.
@@ -76,6 +93,7 @@ final class HUDModel {
         pill.minimized = false
         banner = nil
         status = nil
+        power = nil
     }
 
     func dragChanged(fraction: Double) {
@@ -128,6 +146,8 @@ final class HUDController {
     private static let bannerDelay: Duration = .milliseconds(3000)
     /// The low battery alert stays a little longer still.
     private static let alertDelay: Duration = .milliseconds(4000)
+    /// The power banner, long enough to read the time left.
+    private static let powerDelay: Duration = .milliseconds(4500)
     /// A little longer than LivePillView's hide animation, so the teardown never cuts it off.
     private static let fadeDuration: Duration = .milliseconds(300)
     /// Gap between the pill and the bottom of the visible screen area (above the Dock). The settings preview uses it too.
@@ -156,6 +176,17 @@ final class HUDController {
     func presentStatus(_ state: StatusState) {
         model.showStatus(state)
         show(hideAfter: Self.idleDelay)
+    }
+
+    /// The power banner (plugged in, unplugged), with the panel sized for a banner like the device banner.
+    func presentPower(_ state: PowerState) {
+        model.showPower(state)
+        holdsBanner = true
+        show(hideAfter: Self.powerDelay)
+    }
+
+    func updatePower(_ state: PowerState) {
+        model.updatePower(state)
     }
 
     func updateBattery(_ battery: DeviceBattery, for address: String) {

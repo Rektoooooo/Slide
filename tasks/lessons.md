@@ -117,6 +117,19 @@ private) and push the rewritten history to a fresh repo, then check again.
 BSD grep's `-Z` means decompress, so a `grep -rlZ | xargs -0` filter fails. Use `--null`, or a
 `while IFS= read -r f` loop.
 
+## Test the undo before flipping a hidden system setting (2026-11-30)
+I told the user `DisableCenterHUD` could be undone with one `defaults delete`, then found that MenuBarAgent copies
+it once into a protected group container that no defaults write reaches. The user chose to keep it, but the
+"easy undo" promise was wrong.
+**Rule:** before writing an undocumented system default, read the owning binary's strings and logs for where it's
+stored (look for "migrat", "protected", group containers), and say up front if the undo is unproven.
+
+## macOS 27's notch HUDs live in MenuBarAgent (2026-11-30)
+The AirPods volume capsule (CenterHUD) and Control Center's charging and AirPods banners draw inside MenuBarAgent,
+in windows `CGWindowListCopyWindowInfo` doesn't list. So a window watcher sees nothing; find the owner by strings
+(`CenterHUD`, "system banner") and logs. Control Center's banners draw above window level 2500, so an app's window
+can't cover them. Details in HANDOFF.md.
+
 ## A new signature leaves stale Accessibility entries (2026-11-28)
 Moving from Apple Development to Developer ID signing left eight old Slide entries in Privacy & Security; the
 switch looked on, but the new build wasn't trusted. `tccutil reset Accessibility dev.sebkucera.Slide` (with the
