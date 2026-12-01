@@ -27,10 +27,23 @@ struct PowerState: Equatable, Sendable {
         case onBattery
     }
 
+    /// macOS's own rule (powerd's charging state, which Control Center shows): on the adapter and below the target
+    /// (the charge limit, or 100 %) is charging. IOKit's "Is Charging" flag lags for several seconds after plugging
+    /// in, until current flows, so it only decides at or above the target.
     var phase: Phase {
         if !onAC { return .onBattery }
         if isCharged || level >= 100 { return .charged }
-        return isCharging ? .charging : .onHold
+        if isCharging || level < (activeLimit ?? 100) { return .charging }
+        return .onHold
+    }
+
+    /// Whether the subtitle has its time yet, or is still waiting for the charging current or an estimate.
+    var hasTime: Bool {
+        switch phase {
+        case .charging: activeLimit != nil ? estimatedMinutesToLimit != nil : minutesToFull != nil
+        case .onBattery: minutesToEmpty != nil || estimatedMinutesToEmpty != nil
+        case .onHold, .charged: true
+        }
     }
 
     var title: String {

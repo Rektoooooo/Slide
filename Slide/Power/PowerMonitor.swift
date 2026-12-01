@@ -1,6 +1,7 @@
 import Foundation
 import IOKit
 import IOKit.ps
+import os
 
 /// Watches the internal battery and the power adapter (IOKit power sources, public and permission-free). Reports
 /// plugging in and unplugging as events; every other change (the level, macOS's estimates) as updates, so a banner on
@@ -12,6 +13,7 @@ final class PowerMonitor {
 
     private(set) var state: PowerState?
     private var source: CFRunLoopSource?
+    private static let log = Logger(subsystem: "dev.sebkucera.Slide", category: "power")
 
     func start() {
         guard source == nil, let first = Self.read() else { return }
@@ -31,6 +33,15 @@ final class PowerMonitor {
         guard let new = Self.read() else { return }
         let old = state
         state = new
+        if new != old {
+            // Public numbers only, for checking the timing after plugging in (`log stream --predicate 'subsystem ==
+            // "dev.sebkucera.Slide" AND category == "power"'`).
+            Self.log.notice("""
+                power: AC \(new.onAC) level \(new.level) charging \(new.isCharging) limit \(new.chargeLimit ?? 0) \
+                full \(new.minutesToFull ?? -1) toLimit \(new.estimatedMinutesToLimit ?? -1) \
+                empty \(new.minutesToEmpty ?? -1) estimate \(new.estimatedMinutesToEmpty ?? -1) -> \(new.subtitle, privacy: .public)
+                """)
+        }
         if let event = PowerEvent.between(old: old, new: new) {
             onEvent?(event, new)
         } else if new != old {

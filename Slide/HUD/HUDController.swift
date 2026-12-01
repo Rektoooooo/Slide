@@ -189,6 +189,12 @@ final class HUDController {
         model.updatePower(state)
     }
 
+    /// Keeps the power banner up a little longer, while its time is still coming in.
+    func extendPower(by delay: Duration) {
+        guard model.power != nil, model.isShown else { return }
+        scheduleHide(after: delay)
+    }
+
     func updateBattery(_ battery: DeviceBattery, for address: String) {
         model.setBattery(battery, address: address)
     }

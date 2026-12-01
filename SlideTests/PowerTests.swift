@@ -21,11 +21,29 @@ struct PowerTests {
 
     @Test func phases() {
         #expect(state(onAC: true, charging: true).phase == .charging)
-        // On the adapter, not charging: held at the charge limit.
-        #expect(state(onAC: true).phase == .onHold)
+        // Right after plugging in, IOKit's flag still says not charging: below the target it's charging anyway.
+        #expect(state(onAC: true, level: 60).phase == .charging)
+        var limited = state(onAC: true, level: 60)
+        limited.chargeLimit = 80
+        #expect(limited.phase == .charging)
+        // At the charge limit and not charging: held.
+        limited.level = 80
+        #expect(limited.phase == .onHold)
         #expect(state(onAC: true, charged: true).phase == .charged)
         #expect(state(onAC: true, level: 100).phase == .charged)
         #expect(state(onAC: false, charging: true).phase == .onBattery)
+    }
+
+    @Test func hasTime() {
+        #expect(!state(onAC: true, level: 60).hasTime)
+        #expect(state(onAC: true, level: 60, toFull: 90).hasTime)
+        var limited = state(onAC: true, level: 60)
+        limited.chargeLimit = 80
+        #expect(!limited.hasTime)
+        limited.estimatedMinutesToLimit = 20
+        #expect(limited.hasTime)
+        #expect(!state(onAC: false).hasTime)
+        #expect(state(onAC: false, estimate: 300).hasTime)
     }
 
     @Test func chargingText() {
@@ -34,8 +52,10 @@ struct PowerTests {
         #expect(charging.subtitle == "1 h 25 min until full")
         #expect(charging.symbol == "bolt.fill")
         #expect(state(onAC: true, charging: true).subtitle == "Calculating time to full")
-        #expect(state(onAC: true).title == "Plugged In")
-        #expect(state(onAC: true).subtitle == "Charging on hold")
+        var held = state(onAC: true, level: 70)
+        held.chargeLimit = 70
+        #expect(held.title == "Plugged In")
+        #expect(held.subtitle == "Held at your 70 % limit")
         #expect(state(onAC: true, charged: true).subtitle == "Fully charged")
     }
 

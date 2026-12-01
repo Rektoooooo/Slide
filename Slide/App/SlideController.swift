@@ -112,15 +112,21 @@ final class SlideController {
         hud.presentStatus(state)
     }
 
-    /// Right after plugging in or out, the charging current and the estimates settle within a few seconds without
-    /// IOKit posting a change, so the banner reads the battery each second while it shows.
+    /// Right after plugging in or out, the charging current and the estimates settle within seconds without IOKit
+    /// posting a change, so the banner reads the battery each second while it shows. If the time hasn't come in by
+    /// the time it would hide, it stays up a little longer for it (about 3 s at most).
     private func followPowerBanner() {
         powerFollowTask?.cancel()
         powerFollowTask = Task { @MainActor [weak self] in
-            for _ in 0..<4 {
+            for second in 1...7 {
                 try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled else { return }
-                self?.power.refresh()
+                guard !Task.isCancelled, let self else { return }
+                power.refresh()
+                guard let state = power.state else { return }
+                if second >= 4 {
+                    guard !state.hasTime else { return }
+                    hud.extendPower(by: .milliseconds(1500))
+                }
             }
         }
     }
