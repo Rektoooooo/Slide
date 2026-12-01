@@ -146,3 +146,5 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 - [x] macOS 27 island: AirPods capsule off via DisableCenterHUD (kept on, user's choice); Control Center's charging
       banner draws above level 2500, so it can't be covered
 - [x] User: Slide's banner showed at the bottom on real plug-ins and unplugs (confirmed 2026-11-30)
+- [x] Charging times: charge limit read from powerd, "Charging" from macOS's rule, learned currents for the first
+      minute after a change; 79 tests; times confirmed right by the user on real plug-ins (2026-12-01)

@@ -73,7 +73,7 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
       limit) and unplug ("On Battery · 3 h 10 min left", or "About … left" from the live current draw), bottom and
       island, Rings and Compact, via `--demo-power plugged|unplugged`. Real plug cycles reach Slide (IOKit).
 - [x] The charging banner on a real plug-in and unplug, seen by the user at the bottom (2026-11-30).
-- [ ] The time-left text after a few minutes on battery (macOS's figure replacing the estimate).
+- [x] Times on real plug-ins and unplugs: learned currents right after a change, macOS's or the live figure after (confirmed 2026-12-01).
 - [x] Microphone: ⌃⌥M mutes/unmutes with the pill (tested by the user), external mutes show it too, crossed-out
       mic in the menu bar while muted. Caps Lock pill on/off. Both at the bottom; island captured earlier on the
       built-in screen only (it falls back to the bottom pill on screens without a cutout).
