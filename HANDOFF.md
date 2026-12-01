@@ -138,6 +138,13 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
   - on battery: macOS's time left, else the battery's, else Slide's own estimate from the current draw.
   - It reads the battery each second while it shows, because the current settles after plugging in without
     IOKit posting a change.
+- **The first seconds after plugging in or out:**
+  - The charging current takes 10 s or more to ramp up.
+  - Right after unplugging, the gauge still shows the charger's current and a stale average time to empty.
+  - Times worked out then are badly wrong; seen live: "16 h 35 min until 80 %", "15 h 49 min left".
+  - So within 60 s of a change, the banner uses **learned** currents instead. `PowerRates` keeps a running
+    average of settled readings, saved as `learnedChargingCurrent` / `learnedDischargingCurrent` in Slide's
+    defaults. macOS's own estimates are still used whenever it gives one (it withholds them until they're sound).
 
 ## Known open points
 - The minimize threshold slims the pill on change N+1. Change `Level.swift` to `>=` if it should happen on change N.

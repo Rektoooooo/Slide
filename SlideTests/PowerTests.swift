@@ -135,6 +135,64 @@ struct PowerTests {
         #expect(ChargeLimit.parse(policies: Data("not a plist".utf8)) == nil)
     }
 
+    private func reading(onAC: Bool, level: Int = 64, charging: Bool = false, amperage: Int, timeToFull: Int? = -1,
+                         timeToEmpty: Int? = -1, gaugeToFull: Int? = 65535) -> PowerReading {
+        PowerReading(onAC: onAC, level: level, isCharging: charging, isCharged: false, timeToFull: timeToFull,
+                     timeToEmpty: timeToEmpty,
+                     gauge: BatteryGauge(remainingmAh: 4100, fullmAh: 6418, amperage: amperage, minutesToFull: gaugeToFull))
+    }
+
+    @Test func learnsSettledCurrents() {
+        var rates = PowerRates()
+        rates.learn(reading(onAC: true, charging: true, amperage: 5600))
+        #expect(rates.chargingmA == 5600)
+        // A running average, so one odd reading doesn't swing it.
+        rates.learn(reading(onAC: true, charging: true, amperage: 4600))
+        #expect(rates.chargingmA == 5300)
+        rates.learn(reading(onAC: false, amperage: -1500))
+        #expect(rates.dischargingmA == 1500)
+        // A trickle, or plugged in but not charging yet, teaches nothing.
+        rates.learn(reading(onAC: true, charging: true, amperage: 120))
+        rates.learn(reading(onAC: true, charging: false, amperage: 5000))
+        #expect(rates.chargingmA == 5300)
+    }
+
+    @Test func rightAfterPluggingInTheLearnedCurrentStandsIn() {
+        let rates = PowerRates(chargingmA: 5700, dischargingmA: 1500)
+        // Plugged in seconds ago: the current is still ramping (a trickle here) and must not be used.
+        let ramping = reading(onAC: true, charging: false, amperage: 150, gaugeToFull: 78)
+        var state = PowerState(reading: ramping, rates: rates, settled: false, chargeLimit: 80)
+        // 64 % to 80 % of 6418 mAh (4100 → 5134) at 5700 mA: 11 min, to the 5 minutes.
+        #expect(state.subtitle == "About 10 min until 80 %")
+        // Without a limit, the gauge's stale average isn't used either: the learned current gives the estimate.
+        state = PowerState(reading: ramping, rates: rates, settled: false, chargeLimit: nil)
+        #expect(state.minutesToFull == nil)
+        #expect(state.subtitle == "About 25 min until full")
+
+        // Settled: the live current and the gauge count again.
+        let settled = reading(onAC: true, charging: true, amperage: 2850, gaugeToFull: 78)
+        state = PowerState(reading: settled, rates: rates, settled: true, chargeLimit: 80)
+        #expect(state.estimatedMinutesToLimit == 20)
+        state = PowerState(reading: settled, rates: rates, settled: true, chargeLimit: nil)
+        #expect(state.subtitle == "1 h 18 min until full")
+    }
+
+    @Test func rightAfterUnpluggingTheLearnedDrainStandsIn() {
+        let rates = PowerRates(chargingmA: 5700, dischargingmA: 1500)
+        // Unplugged seconds ago: the current still reads as charging.
+        let unplugged = reading(onAC: false, amperage: 2000)
+        var state = PowerState(reading: unplugged, rates: rates, settled: false, chargeLimit: nil)
+        // 4100 mAh at 1500 mA: 2 h 44 min, to the half hour.
+        #expect(state.subtitle == "About 2 h 30 min left")
+        // macOS's own estimate wins as soon as it has one.
+        state = PowerState(reading: reading(onAC: false, amperage: 2000, timeToEmpty: 170), rates: rates, settled: false,
+                           chargeLimit: nil)
+        #expect(state.subtitle == "2 h 50 min left")
+        // Nothing learned yet: still calculating, never a made-up figure.
+        state = PowerState(reading: unplugged, rates: PowerRates(), settled: false, chargeLimit: nil)
+        #expect(state.subtitle == "Calculating time left")
+    }
+
     @Test func everyPowerSymbolExists() {
         for pluggedIn in [true, false] {
             let symbol = PowerState.sample(pluggedIn: pluggedIn).symbol

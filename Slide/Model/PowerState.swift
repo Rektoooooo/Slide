@@ -8,16 +8,16 @@ struct PowerState: Equatable, Sendable {
     var level: Int
     var isCharging: Bool
     var isCharged: Bool
-    /// macOS's or the battery's own estimates, in minutes; nil while they're still calculating. The time to full
-    /// counts to 100 %, so it's not used under a charge limit.
+    /// macOS's (or, once settled, the battery's) estimates, in minutes; nil while they're still calculating. The time
+    /// to full counts to 100 %, so it's not used under a charge limit.
     var minutesToFull: Int?
     var minutesToEmpty: Int?
-    /// Slide's own estimate from the battery's live current draw, for the moments before macOS has one.
+    /// Slide's own estimates from the current: the live one once it has settled, the learned one before that.
     var estimatedMinutesToEmpty: Int?
     /// The charge limit set in Battery settings (80 % here), when one is active; nil charges to 100 %.
     var chargeLimit: Int?
-    /// Slide's own estimate of the time to reach the charge limit, from the live charging current.
     var estimatedMinutesToLimit: Int?
+    var estimatedMinutesToFull: Int?
 
     enum Phase: Equatable, Sendable {
         case charging
@@ -40,7 +40,7 @@ struct PowerState: Equatable, Sendable {
     /// Whether the subtitle has its time yet, or is still waiting for the charging current or an estimate.
     var hasTime: Bool {
         switch phase {
-        case .charging: activeLimit != nil ? estimatedMinutesToLimit != nil : minutesToFull != nil
+        case .charging: activeLimit != nil ? estimatedMinutesToLimit != nil : (minutesToFull ?? estimatedMinutesToFull) != nil
         case .onBattery: minutesToEmpty != nil || estimatedMinutesToEmpty != nil
         case .onHold, .charged: true
         }
@@ -64,6 +64,7 @@ struct PowerState: Equatable, Sendable {
                 return "Charging to \(limit) %"
             }
             if let minutes = minutesToFull { return "\(PowerTime.format(minutes: minutes)) until full" }
+            if let minutes = estimatedMinutesToFull { return "About \(PowerTime.format(minutes: minutes)) until full" }
             return "Calculating time to full"
         case .onHold:
             if let limit = activeLimit, level >= limit - 1 { return "Held at your \(limit) % limit" }
@@ -94,6 +95,85 @@ struct PowerState: Equatable, Sendable {
         pluggedIn
             ? PowerState(onAC: true, level: 80, isCharging: true, isCharged: false, minutesToFull: 85)
             : PowerState(onAC: false, level: 80, isCharging: false, isCharged: false, minutesToEmpty: 190)
+    }
+}
+
+/// One raw reading of the battery: IOKit's power-source description and the battery gauge.
+struct PowerReading: Equatable, Sendable {
+    var onAC: Bool
+    var level: Int
+    var isCharging: Bool
+    var isCharged: Bool
+    /// IOKit's estimates in minutes, as reported (-1 while macOS calculates).
+    var timeToFull: Int?
+    var timeToEmpty: Int?
+    var gauge: BatteryGauge?
+}
+
+/// The battery gauge's own readings (AppleSmartBattery): the charge (mAh), its full capacity, the current (mA,
+/// negative while discharging), and its average time to full (65535 while unknown).
+struct BatteryGauge: Equatable, Sendable {
+    var remainingmAh: Int
+    var fullmAh: Int
+    var amperage: Int
+    var minutesToFull: Int?
+}
+
+/// The battery's typical charging and discharging currents, learned from settled readings. Right after plugging in
+/// or out, the live current takes 10 s or more to ramp up and the gauge's averages still describe the previous state,
+/// so a time worked out then is badly wrong ("16 h until 80 %", "15 h left"); the learned currents stand in.
+struct PowerRates: Equatable, Sendable {
+    var chargingmA: Int?
+    var dischargingmA: Int?
+
+    /// After plugging in or out, readings count as settled after this long.
+    static let settleSeconds: Double = 60
+    /// Weaker currents (a trickle near the limit, a sleeping Mac) are skipped.
+    static let minimummA = 300
+
+    /// Folds a settled reading into the averages.
+    mutating func learn(_ reading: PowerReading) {
+        guard let amperage = reading.gauge?.amperage else { return }
+        if reading.onAC, reading.isCharging, amperage >= Self.minimummA {
+            chargingmA = Self.blend(chargingmA, amperage)
+        } else if !reading.onAC, -amperage >= Self.minimummA {
+            dischargingmA = Self.blend(dischargingmA, -amperage)
+        }
+    }
+
+    private static func blend(_ old: Int?, _ new: Int) -> Int {
+        guard let old else { return new }
+        return Int((Double(old) * 0.7 + Double(new) * 0.3).rounded())
+    }
+}
+
+extension PowerState {
+    /// The banner's state from a reading. Before the readings settle (`settled` false: within a minute of plugging in
+    /// or out), the live current and the gauge's averages are ignored for the learned currents; macOS's own estimates
+    /// are always used, because it withholds them (-1) until they're sound.
+    init(reading: PowerReading, rates: PowerRates, settled: Bool, chargeLimit: Int?) {
+        let gauge = reading.gauge
+        let live = settled ? gauge?.amperage : nil
+        self.init(onAC: reading.onAC, level: reading.level, isCharging: reading.isCharging, isCharged: reading.isCharged)
+        if reading.onAC {
+            self.chargeLimit = chargeLimit
+            let current = live.flatMap { $0 >= PowerRates.minimummA ? $0 : nil } ?? rates.chargingmA
+            minutesToFull = PowerTime.valid(reading.timeToFull) ?? (settled ? PowerTime.valid(gauge?.minutesToFull) : nil)
+            if let gauge, let current {
+                if let chargeLimit {
+                    estimatedMinutesToLimit = PowerTime.estimateToCharge(currentmAh: gauge.remainingmAh, fullmAh: gauge.fullmAh,
+                                                                         targetPercent: chargeLimit, amperage: current)
+                }
+                estimatedMinutesToFull = PowerTime.estimateToCharge(currentmAh: gauge.remainingmAh, fullmAh: gauge.fullmAh,
+                                                                    targetPercent: 100, amperage: current)
+            }
+        } else {
+            let drain = live.flatMap { -$0 >= PowerRates.minimummA ? -$0 : nil } ?? rates.dischargingmA
+            minutesToEmpty = PowerTime.valid(reading.timeToEmpty)
+            if let gauge, let drain {
+                estimatedMinutesToEmpty = PowerTime.estimate(remainingmAh: gauge.remainingmAh, amperage: -drain)
+            }
+        }
     }
 }
 

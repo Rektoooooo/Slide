@@ -137,7 +137,7 @@ final class SlideController {
     }
 
     /// Whether this Mac has a battery, for the Indicators settings.
-    var hasBattery: Bool { PowerMonitor.read() != nil }
+    var hasBattery: Bool { PowerMonitor.reading() != nil }
 
     /// Registers the mute shortcut the settings ask for, or none.
     private func applyMicShortcut() {
