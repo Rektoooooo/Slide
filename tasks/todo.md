@@ -148,3 +148,4 @@ Full plan: tasks/PLAN.md. Handoff for a new session: HANDOFF.md.
 - [x] User: Slide's banner showed at the bottom on real plug-ins and unplugs (confirmed 2026-11-30)
 - [x] Charging times: charge limit read from powerd, "Charging" from macOS's rule, learned currents for the first
       minute after a change; 79 tests; times confirmed right by the user on real plug-ins (2026-12-01)
+- [x] 1.1.0 released (charging banner): notarized DMG at b8df8c5, Gatekeeper OK on a quarantined copy (2026-12-01)
