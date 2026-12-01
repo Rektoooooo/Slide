@@ -1,3 +1,5 @@
+import Foundation
+
 /// The internal battery and the power adapter, as the charging banner shows them.
 struct PowerState: Equatable, Sendable {
     /// On the power adapter.
@@ -6,11 +8,16 @@ struct PowerState: Equatable, Sendable {
     var level: Int
     var isCharging: Bool
     var isCharged: Bool
-    /// macOS's estimates, in minutes; nil while it's still calculating.
+    /// macOS's or the battery's own estimates, in minutes; nil while they're still calculating. The time to full
+    /// counts to 100 %, so it's not used under a charge limit.
     var minutesToFull: Int?
     var minutesToEmpty: Int?
     /// Slide's own estimate from the battery's live current draw, for the moments before macOS has one.
     var estimatedMinutesToEmpty: Int?
+    /// The charge limit set in Battery settings (80 % here), when one is active; nil charges to 100 %.
+    var chargeLimit: Int?
+    /// Slide's own estimate of the time to reach the charge limit, from the live charging current.
+    var estimatedMinutesToLimit: Int?
 
     enum Phase: Equatable, Sendable {
         case charging
@@ -39,9 +46,14 @@ struct PowerState: Equatable, Sendable {
     var subtitle: String {
         switch phase {
         case .charging:
+            if let limit = activeLimit {
+                if let minutes = estimatedMinutesToLimit { return "About \(PowerTime.format(minutes: minutes)) until \(limit) %" }
+                return "Charging to \(limit) %"
+            }
             if let minutes = minutesToFull { return "\(PowerTime.format(minutes: minutes)) until full" }
             return "Calculating time to full"
         case .onHold:
+            if let limit = activeLimit, level >= limit - 1 { return "Held at your \(limit) % limit" }
             return "Charging on hold"
         case .charged:
             return "Fully charged"
@@ -51,6 +63,9 @@ struct PowerState: Equatable, Sendable {
             return "Calculating time left"
         }
     }
+
+    /// A charge limit below 100 %.
+    private var activeLimit: Int? { chargeLimit.flatMap { $0 < 100 ? $0 : nil } }
 
     var symbol: String {
         switch phase {
@@ -96,6 +111,17 @@ enum PowerTime {
         return minutes
     }
 
+    /// Minutes until the battery reaches `targetPercent` of its full charge, from the charge now (mAh) and the charging
+    /// current (mA, positive while charging): to the 5 minutes. Below the limit macOS charges at a near-constant
+    /// current, so this stays close; the battery's own time to full counts the slow last stretch to 100 % instead.
+    static func estimateToCharge(currentmAh: Int, fullmAh: Int, targetPercent: Int, amperage: Int) -> Int? {
+        let target = Double(fullmAh) * Double(targetPercent) / 100
+        guard amperage > 0, fullmAh > 0, Double(currentmAh) < target else { return nil }
+        let minutes = (target - Double(currentmAh)) / Double(amperage) * 60
+        guard minutes < 24 * 60 else { return nil }
+        return max(5, Int((minutes / 5).rounded() * 5))
+    }
+
     /// Minutes until empty from the remaining charge (mAh) and the current draw (mA, negative while discharging):
     /// to the 5 minutes under an hour, to the half hour above. Nil without a draw, or for more than a day.
     static func estimate(remainingmAh: Int, amperage: Int) -> Int? {
@@ -117,5 +143,31 @@ enum BatteryGlyph {
         case ..<88: "battery.75percent"
         default: "battery.100percent"
         }
+    }
+}
+
+/// The charge limit from Battery settings, which powerd keeps as a keyed archive of policies in
+/// /Library/Preferences/com.apple.powerd.charging.plist (readable by every user; no API publishes it). An active policy
+/// carries `soclimit` (the state-of-charge limit, in %) and `terminated == false`. Any other shape gives nil, and the
+/// banner falls back to "until full".
+enum ChargeLimit {
+    static let path = "/Library/Preferences/com.apple.powerd.charging.plist"
+
+    static func parse(policies: Data) -> Int? {
+        guard let archive = try? PropertyListSerialization.propertyList(from: policies, format: nil) as? [String: Any],
+              let objects = archive["$objects"] as? [Any] else { return nil }
+        let limits = objects.compactMap { object -> Int? in
+            guard let policy = object as? [String: Any], let limit = policy["soclimit"] as? Int,
+                  (policy["terminated"] as? Bool) != true, (1...100).contains(limit) else { return nil }
+            return limit
+        }
+        return limits.min()
+    }
+
+    static func read(from url: URL = URL(fileURLWithPath: path)) -> Int? {
+        guard let data = try? Data(contentsOf: url),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let policies = plist["policies"] as? Data else { return nil }
+        return parse(policies: policies)
     }
 }

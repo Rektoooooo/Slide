@@ -23,6 +23,10 @@ final class PowerMonitor {
         self.source = source
     }
 
+    /// Reads the battery again, for a banner on screen: right after plugging in, the charging current and the
+    /// estimates settle within seconds, without IOKit posting a change.
+    func refresh() { changed() }
+
     fileprivate func changed() {
         guard let new = Self.read() else { return }
         let old = state
@@ -44,15 +48,26 @@ final class PowerMonitor {
             let current = description[kIOPSCurrentCapacityKey] as? Int ?? 0
             let maximum = description[kIOPSMaxCapacityKey] as? Int ?? 100
             let onAC = description[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
-            let draw = onAC ? nil : SmartBattery.read()
+            let battery = SmartBattery.read()
+            let limit = onAC ? ChargeLimit.read() : nil
+            // macOS's figures first, then the battery's own (macOS reports none while a charge limit is set).
             return PowerState(
                 onAC: onAC,
                 level: maximum > 0 ? Int((Double(current) / Double(maximum) * 100).rounded()) : current,
                 isCharging: description[kIOPSIsChargingKey] as? Bool ?? false,
                 isCharged: description[kIOPSIsChargedKey] as? Bool ?? false,
-                minutesToFull: PowerTime.valid(description[kIOPSTimeToFullChargeKey] as? Int),
-                minutesToEmpty: PowerTime.valid(description[kIOPSTimeToEmptyKey] as? Int),
-                estimatedMinutesToEmpty: draw.flatMap { PowerTime.estimate(remainingmAh: $0.remainingmAh, amperage: $0.amperage) })
+                minutesToFull: PowerTime.valid(description[kIOPSTimeToFullChargeKey] as? Int) ?? PowerTime.valid(battery?.minutesToFull),
+                minutesToEmpty: onAC ? nil
+                    : PowerTime.valid(description[kIOPSTimeToEmptyKey] as? Int) ?? PowerTime.valid(battery?.minutesToEmpty),
+                estimatedMinutesToEmpty: onAC ? nil
+                    : battery.flatMap { PowerTime.estimate(remainingmAh: $0.remainingmAh, amperage: $0.amperage) },
+                chargeLimit: limit,
+                estimatedMinutesToLimit: limit.flatMap { limit in
+                    battery.flatMap {
+                        PowerTime.estimateToCharge(currentmAh: $0.remainingmAh, fullmAh: $0.fullmAh, targetPercent: limit,
+                                                   amperage: $0.amperage)
+                    }
+                })
         }
         return nil
     }
@@ -66,10 +81,17 @@ private let powerSourceCallback: IOPowerSourceCallbackType = { context in
     MainActor.assumeIsolated { monitor.changed() }
 }
 
-/// The battery's remaining charge and live current draw, from the AppleSmartBattery registry entry, for Slide's own
-/// time-left estimate. The current is signed (negative while discharging) but stored as an unsigned 64-bit number.
-enum SmartBattery {
-    static func read() -> (remainingmAh: Int, amperage: Int)? {
+/// The battery's own readings from the AppleSmartBattery registry entry: the charge (mAh), its full capacity, the
+/// live current (signed, negative while discharging, but stored as an unsigned 64-bit number), and the gauge's
+/// average times to full and to empty (65535 while unknown).
+struct SmartBattery {
+    var remainingmAh: Int
+    var fullmAh: Int
+    var amperage: Int
+    var minutesToFull: Int?
+    var minutesToEmpty: Int?
+
+    static func read() -> SmartBattery? {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
         guard service != 0 else { return nil }
         defer { IOObjectRelease(service) }
@@ -77,10 +99,14 @@ enum SmartBattery {
             IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
         }
         let data = property("BatteryData") as? [String: Any]
-        guard let remaining = (property("AppleRawCurrentCapacity") ?? data?["AppleRawCurrentCapacity"] ?? data?["RemainingCapacity"])
-                as? NSNumber else { return nil }
-        let instant = (property("InstantAmperage") as? NSNumber)?.int64Value ?? 0
-        let average = (property("Amperage") as? NSNumber)?.int64Value ?? 0
-        return (remaining.intValue, Int(instant != 0 ? instant : average))
+        func number(_ key: String) -> NSNumber? { (property(key) ?? data?[key]) as? NSNumber }
+        guard let remaining = number("AppleRawCurrentCapacity") ?? (data?["RemainingCapacity"] as? NSNumber) else { return nil }
+        let full = number("AppleRawMaxCapacity") ?? (data?["FullChargeCapacity"] as? NSNumber)
+        let instant = number("InstantAmperage")?.int64Value ?? 0
+        let average = number("Amperage")?.int64Value ?? 0
+        return SmartBattery(remainingmAh: remaining.intValue, fullmAh: full?.intValue ?? 0,
+                            amperage: Int(instant != 0 ? instant : average),
+                            minutesToFull: number("AvgTimeToFull")?.intValue,
+                            minutesToEmpty: number("AvgTimeToEmpty")?.intValue)
     }
 }

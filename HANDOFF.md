@@ -124,6 +124,21 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
   - `ShowLowBatteryNotification` is the classic notification, not this banner.
   - `BatteryWarningsDisabled` would silence the Mac's real low-battery warnings, so it wasn't tried.
 
+## Battery time estimates
+- **IOKit's power-source API:** while a charge limit is set, its `Time to Full Charge` stays `-1`, and `pmset` says
+  "(no estimate)" at first.
+- **The battery's own figures:** AppleSmartBattery's `AvgTimeToFull` / `AvgTimeToEmpty` usually have a value
+  (65535 while unknown), but the time to full counts to 100 %.
+- **The charge limit:** powerd keeps it in `/Library/Preferences/com.apple.powerd.charging.plist` (readable by every
+  user), as a keyed archive of `ChargeCtrlPolicy` objects. An active one has `soclimit` (80 here) and
+  `terminated == false`. `ChargeLimit.read()` parses it; no public API exposes it.
+- **What the banner shows:**
+  - under a limit: "About 20 min until 80 %", from the charging current;
+  - otherwise: macOS's time to full, else the battery's;
+  - on battery: macOS's time left, else the battery's, else Slide's own estimate from the current draw.
+  - It reads the battery each second while it shows, because the current settles after plugging in without
+    IOKit posting a change.
+
 ## Known open points
 - The minimize threshold slims the pill on change N+1. Change `Level.swift` to `>=` if it should happen on change N.
 - The pill only shows for brightness changes made with the keys, not for auto-brightness.

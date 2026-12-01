@@ -130,6 +130,12 @@ in windows `CGWindowListCopyWindowInfo` doesn't list. So a window watcher sees n
 (`CenterHUD`, "system banner") and logs. Control Center's banners draw above window level 2500, so an app's window
 can't cover them. Details in HANDOFF.md.
 
+## Check a system estimate against the user's real state before relying on it (2026-12-01)
+The charging banner trusted IOKit's time to full, which stays -1 while a charge limit is set. So the user always saw
+"Calculating". My test Mac state happened to be "held at 80 %", and I never read the value while it was charging.
+**Rule:** for anything time- or state-based, read the live values in each real state the feature covers (charging,
+held, on battery), and keep a fallback when the system figure is missing.
+
 ## A new signature leaves stale Accessibility entries (2026-11-28)
 Moving from Apple Development to Developer ID signing left eight old Slide entries in Privacy & Security; the
 switch looked on, but the new build wasn't trusted. `tccutil reset Accessibility dev.sebkucera.Slide` (with the

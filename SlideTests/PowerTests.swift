@@ -74,6 +74,47 @@ struct PowerTests {
         #expect(PowerTime.estimate(remainingmAh: 5000, amperage: -100) == nil)
     }
 
+    @Test func chargingToALimit() {
+        var charging = state(onAC: true, level: 50, charging: true, toFull: 77)
+        charging.chargeLimit = 80
+        charging.estimatedMinutesToLimit = 20
+        // The battery's time to full counts to 100 %: under a limit, the time to the limit shows instead.
+        #expect(charging.subtitle == "About 20 min until 80 %")
+        charging.estimatedMinutesToLimit = nil
+        #expect(charging.subtitle == "Charging to 80 %")
+        // A 100 % limit is no limit.
+        charging.chargeLimit = 100
+        #expect(charging.subtitle == "1 h 17 min until full")
+
+        var held = state(onAC: true, level: 80)
+        held.chargeLimit = 80
+        #expect(held.title == "Plugged In")
+        #expect(held.subtitle == "Held at your 80 % limit")
+    }
+
+    @Test func estimateToTheLimit() {
+        // 3152 of 6418 mAh, charging at 5690 mA, to 80 %: (5134 - 3152) / 5690 h = 21 min, to the 5 minutes.
+        #expect(PowerTime.estimateToCharge(currentmAh: 3152, fullmAh: 6418, targetPercent: 80, amperage: 5690) == 20)
+        // Already there, not charging, or no capacity: nothing.
+        #expect(PowerTime.estimateToCharge(currentmAh: 5200, fullmAh: 6418, targetPercent: 80, amperage: 5690) == nil)
+        #expect(PowerTime.estimateToCharge(currentmAh: 3152, fullmAh: 6418, targetPercent: 80, amperage: 0) == nil)
+        #expect(PowerTime.estimateToCharge(currentmAh: 3152, fullmAh: 0, targetPercent: 80, amperage: 5690) == nil)
+        // Almost there still says at least 5 minutes.
+        #expect(PowerTime.estimateToCharge(currentmAh: 5100, fullmAh: 6418, targetPercent: 80, amperage: 5690) == 5)
+    }
+
+    @Test func chargeLimitFromPowerdsArchive() throws {
+        func archive(_ policy: [String: Any]) throws -> Data {
+            let root: [String: Any] = ["$archiver": "NSKeyedArchiver", "$version": 100000,
+                                       "$objects": ["$null", policy, "manualChargeLimit"]]
+            return try PropertyListSerialization.data(fromPropertyList: root, format: .binary, options: 0)
+        }
+        #expect(ChargeLimit.parse(policies: try archive(["soclimit": 80, "terminated": false, "drain": true])) == 80)
+        #expect(ChargeLimit.parse(policies: try archive(["soclimit": 80, "terminated": true])) == nil)
+        #expect(ChargeLimit.parse(policies: try archive(["reason": "other"])) == nil)
+        #expect(ChargeLimit.parse(policies: Data("not a plist".utf8)) == nil)
+    }
+
     @Test func everyPowerSymbolExists() {
         for pluggedIn in [true, false] {
             let symbol = PowerState.sample(pluggedIn: pluggedIn).symbol

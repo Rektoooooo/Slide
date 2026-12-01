@@ -18,6 +18,7 @@ final class SlideController {
     private var started = false
     private var batteryTask: Task<Void, Never>?
     private var monitorTask: Task<Void, Never>?
+    private var powerFollowTask: Task<Void, Never>?
     private var lowBattery = LowBatteryTracker()
     /// The end the current scroll gesture already pushed against, so it bumps once.
     private var scrollEndReached: Direction?
@@ -82,6 +83,7 @@ final class SlideController {
         power.onEvent = { [weak self] _, state in
             guard let self, Prefs.powerBanner, !Prefs.paused else { return }
             hud.presentPower(state)
+            followPowerBanner()
         }
         power.onUpdate = { [weak self] state in self?.hud.updatePower(state) }
         power.start()
@@ -108,6 +110,19 @@ final class SlideController {
     /// Shows a status pill as it would look, for the Indicators settings.
     func previewStatus(_ state: StatusState) {
         hud.presentStatus(state)
+    }
+
+    /// Right after plugging in or out, the charging current and the estimates settle within a few seconds without
+    /// IOKit posting a change, so the banner reads the battery each second while it shows.
+    private func followPowerBanner() {
+        powerFollowTask?.cancel()
+        powerFollowTask = Task { @MainActor [weak self] in
+            for _ in 0..<4 {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                self?.power.refresh()
+            }
+        }
     }
 
     /// Shows the power banner with sample values, for the Indicators settings and `--demo-power`.
