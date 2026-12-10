@@ -179,6 +179,7 @@ struct DeviceRow<Caption: View>: View {
                     Text(name)
                         .font(.system(size: 13))
                         .lineLimit(1)
+                        .truncationMode(.middle)
                     caption
                 }
                 Spacer(minLength: 4)
@@ -189,6 +190,7 @@ struct DeviceRow<Caption: View>: View {
             .padding(.vertical, 1)
         }
         .animation(.snappy(duration: 0.2), value: selected)
+        .help(name)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -223,8 +225,11 @@ struct OutputCaption: View {
                 BatteryLabel(symbol: caseSymbol, percent: level)
             }
             if let badge {
-                Text(badge.text)
-                    .foregroundStyle(badge.kind == .callQuality ? AnyShapeStyle(PanelPalette.orange) : AnyShapeStyle(.secondary))
+                if badge.kind == .callQuality {
+                    Text(badge.text).panelWarning()
+                } else {
+                    Text(badge.text)
+                }
             }
         }
         .font(.system(size: 11))
@@ -269,7 +274,7 @@ struct AirPodsSection: View {
                                isOn: Binding(get: { prefs.highStereo }, set: { model.setHighStereo($0) }))
                 PauseBrieflyRow(model: model)
                 PanelSwitchRow(title: "Instant mic",
-                               caption: "Keeps the AirPods mic ready, so calls start at once. Shows the mic indicator.",
+                               caption: "Calls start at once. Shows the mic indicator.",
                                isOn: Binding(get: { prefs.instantMic }, set: { model.setInstantMic($0) }),
                                enabled: prefs.highStereo)
             }
@@ -291,15 +296,13 @@ struct ListeningModeRow: View {
 
     var body: some View {
         if let shown = control.shown {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Listening Mode")
-                    .font(.system(size: 13))
-                CapsuleSwitch(options: control.offered,
-                              selection: Binding(get: { shown }, set: { select($0) }),
-                              title: \.title, label: "Listening Mode")
-            }
-            .padding(.horizontal, PanelMetrics.inset)
-            .padding(.vertical, 5)
+            // No visible label: under the "AirPods" title the three modes say what they are, as in Apple's Sound menu.
+            CapsuleSwitch(options: control.offered,
+                          selection: Binding(get: { shown }, set: { select($0) }),
+                          title: \.title, label: "Listening Mode")
+                .padding(.horizontal, PanelMetrics.inset)
+                .padding(.top, 2)
+                .padding(.bottom, 6)
         }
     }
 }
@@ -373,8 +376,8 @@ struct MeterBar: View {
 
 // MARK: - Quick actions
 
-/// Two kinds of control, kept apart: capsule buttons for the live actions (mute the output, pause Slide), and switch
-/// rows for what Slide shows. A lit "Charging" button would read as "the Mac is charging".
+/// The live actions: mute the output, pause Slide. What Slide shows (the Caps Lock pill, the charging banner) is set
+/// once and lives in Settings › Indicators, not in a quick panel.
 struct QuickActionsSection: View {
     let model: SoundPanelModel
 
@@ -391,13 +394,7 @@ struct QuickActionsSection: View {
                 }
             }
             .padding(.horizontal, PanelMetrics.inset)
-            .padding(.bottom, 6)
-            PanelSwitchRow(title: "Show Caps Lock pill",
-                           isOn: Binding(get: { prefs.capsLockPill }, set: { model.setCapsLockPill($0) }))
-            if model.hasBattery {
-                PanelSwitchRow(title: "Show charging banner",
-                               isOn: Binding(get: { prefs.powerBanner }, set: { model.setPowerBanner($0) }))
-            }
+            .padding(.vertical, 2)
         }
     }
 }

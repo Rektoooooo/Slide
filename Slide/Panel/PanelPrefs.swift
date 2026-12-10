@@ -7,8 +7,6 @@ import Observation
 final class PanelPrefs {
     private(set) var highStereo = false
     private(set) var instantMic = false
-    private(set) var capsLockPill = false
-    private(set) var powerBanner = false
     private(set) var paused = false
 
     @ObservationIgnored private var observer: NSObjectProtocol?
@@ -29,8 +27,6 @@ final class PanelPrefs {
         // Each property is only written when it changed, so the views that read one aren't redrawn for another.
         if Prefs.highStereo != highStereo { highStereo = Prefs.highStereo }
         if Prefs.instantMic != instantMic { instantMic = Prefs.instantMic }
-        if Prefs.capsLockPill != capsLockPill { capsLockPill = Prefs.capsLockPill }
-        if Prefs.powerBanner != powerBanner { powerBanner = Prefs.powerBanner }
         if Prefs.paused != paused { paused = Prefs.paused }
     }
 

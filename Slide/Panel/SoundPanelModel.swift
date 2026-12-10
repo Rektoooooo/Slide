@@ -16,8 +16,6 @@ final class SoundPanelModel {
 
     /// The built-in display's brightness can be set. Read each time the panel opens.
     private(set) var brightnessAvailable = false
-    /// This Mac has a battery (the Charging tile is for those).
-    private(set) var hasBattery = false
     /// Microphone permission was already granted when the panel opened: the only case the meter runs in.
     private(set) var micPermissionGranted = false
     /// The selected input's level, 0...1, while the meter runs.
@@ -52,7 +50,6 @@ final class SoundPanelModel {
         let controller = SlideController.shared
         brightnessAvailable = controller.brightnessAvailable
         controller.refreshBrightness()
-        hasBattery = controller.hasBattery
         micPermissionGranted = InstantMic.permissionGranted
         prefs.start()
     }
@@ -162,8 +159,6 @@ final class SoundPanelModel {
         SlideController.shared.toggleOutputMuteFromPanel()
     }
 
-    func setCapsLockPill(_ on: Bool) { write(PrefKey.capsLockPill, on) }
-    func setPowerBanner(_ on: Bool) { write(PrefKey.powerBanner, on) }
     func setPaused(_ on: Bool) { write(PrefKey.paused, on) }
 
     private func write(_ key: String, _ value: Bool) {

@@ -47,24 +47,12 @@ struct CallQualityRow: View {
 
     var body: some View {
         if visible {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(caption)
-                    .foregroundStyle(.secondary)
-                if phase == .idle || phase == .checking, let target = restoreTarget {
-                    HStack(spacing: 8) {
-                        PanelPillButton(title: "Restore 48 kHz", enabled: phase == .idle) { restore(to: target) }
-                        Text("Switches the input to \(target.name).")
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(2)
-                    }
+            let target = phase == .idle || phase == .checking ? restoreTarget : nil
+            PanelNotice(text: caption, detail: target.map { "Restoring switches the input to \($0.name)." }) {
+                if let target {
+                    PanelPillButton(title: "Restore 48 kHz", enabled: phase == .idle) { restore(to: target) }
                 }
             }
-            .font(.system(size: 11))
-            .padding(.leading, PanelMetrics.inset + 36)
-            .padding(.trailing, PanelMetrics.inset)
-            .padding(.top, 2)
-            .padding(.bottom, 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .task { await pollUsers() }
             .task(id: phase) { await checkRate() }
         }
@@ -128,22 +116,10 @@ struct PauseBrieflyRow: View {
     var body: some View {
         if model.highStereo.status == .waitingForPlaybackToStop {
             let names = playing.map(\.name)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    PanelPillButton(title: running ? "Switching…" : "Pause briefly", enabled: !running) { start() }
-                    Text(PauseBriefly.buttonCaption(names: names))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(2)
-                }
-                if let failure, let message = PauseBriefly.message(for: failure, names: names) {
-                    Text(message).foregroundStyle(PanelPalette.orange)
-                }
+            PanelNotice(text: PauseBriefly.buttonCaption(names: names),
+                        warning: failure.flatMap { PauseBriefly.message(for: $0, names: names) }) {
+                PanelPillButton(title: running ? "Switching…" : "Pause briefly", enabled: !running) { start() }
             }
-            .font(.system(size: 11))
-            .padding(.horizontal, PanelMetrics.inset)
-            .padding(.top, 2)
-            .padding(.bottom, 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .task { await pollPlayers() }
         }
     }

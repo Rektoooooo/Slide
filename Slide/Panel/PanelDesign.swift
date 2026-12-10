@@ -6,15 +6,20 @@ import SwiftUI
 // Design rules (kept in one place so the sections stay consistent):
 //   - 8 pt grid; 14 pt side inset like Apple's Control Center menus.
 //   - Dividers only between groups.
-//   - One radius scale: 22 panel, 8 row highlights, 6 icons; buttons are capsules.
-//   - Buttons act, switches set: a live action is a capsule button, a Slide setting is a switch row.
-//   - 13 pt body, 13 pt semibold grey section titles, 11 pt captions.
+//   - One radius scale: 22 panel, 12 notices, 8 row highlights, 6 icons; buttons are capsules.
+//   - Buttons act, switches set: a live action is a capsule button, a setting of the current device is a switch row.
+//     Settings of Slide itself stay in the Settings window.
+//   - 13 pt body, 13 pt semibold grey section titles, 11 pt captions. A section title is the only label a group
+//     gets; captions are one line where the wording allows.
+//   - Something that needs attention now (call quality, a mode waiting) is a notice: a platter with the reason, at
+//     most one button, and the result of pressing it.
 //   - No `.numericText` transitions: they leaked ~1.3 MB per change in the pill.
 
 enum PanelMetrics {
     static let grid: CGFloat = 8
     static let inset: CGFloat = 14
     static let corner: CGFloat = 22
+    static let noticeCorner: CGFloat = 12
     static let rowCorner: CGFloat = 8
     static let iconCorner: CGFloat = 6
     static let sectionSpacing: CGFloat = 16
@@ -26,6 +31,8 @@ enum PanelPalette {
     static let red = Color(red: 1.00, green: 0.27, blue: 0.23)
     static let yellow = Color(red: 1.00, green: 0.80, blue: 0.00)
     static let orange = Color(red: 1.00, green: 0.58, blue: 0.00)
+    /// Orange as text on the light panel, where the bright one has too little contrast.
+    static let orangeOnLight = Color(red: 0.76, green: 0.34, blue: 0.00)
     static let track = Color.primary.opacity(0.09)
     static let platter = Color.primary.opacity(0.07)
     static let hover = Color.primary.opacity(0.12)
@@ -52,6 +59,25 @@ private struct PanelDim: ViewModifier {
     func body(content: Content) -> some View {
         content.background(scheme == .dark ? Color.black.opacity(0.3) : Color.white.opacity(0.36),
                            in: RoundedRectangle(cornerRadius: PanelMetrics.corner, style: .continuous))
+    }
+}
+
+// MARK: - Warning text
+
+extension View {
+    /// Orange text for something that went wrong or runs degraded. The glass's vibrancy washes plain orange out in the
+    /// light appearance, so it gets a deeper shade there and is drawn as its own group (on the text itself, never on a
+    /// parent of the glass).
+    func panelWarning() -> some View { modifier(PanelWarning()) }
+}
+
+private struct PanelWarning: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(scheme == .dark ? PanelPalette.orange : PanelPalette.orangeOnLight)
+            .compositingGroup()
     }
 }
 
@@ -171,6 +197,45 @@ struct PanelSwitchRow: View {
         .padding(.vertical, 5)
         .opacity(enabled ? 1 : 0.45)
         .disabled(!enabled)
+    }
+}
+
+/// A notice for a state that needs attention now: the reason, an optional line on what the button will do, the
+/// button itself, and an orange line when pressing it didn't work. On a platter, so it reads as one thing.
+struct PanelNotice<Action: View>: View {
+    var text: String
+    var detail: String?
+    var warning: String?
+    @ViewBuilder var action: Action
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(text)
+                    if let detail {
+                        Text(detail).foregroundStyle(.secondary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                action
+                    .fixedSize()
+            }
+            if let warning {
+                Text(warning)
+                    .panelWarning()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(.system(size: 11))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PanelPalette.platter, in: RoundedRectangle(cornerRadius: PanelMetrics.noticeCorner, style: .continuous))
+        .padding(.horizontal, PanelMetrics.inset)
+        .padding(.top, 2)
+        .padding(.bottom, 6)
     }
 }
 
