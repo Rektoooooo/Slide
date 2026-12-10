@@ -48,11 +48,42 @@ enum MicUsers {
         return rate
     }
 
-    /// The app's name, or the last component of its bundle ID, or the pid.
+    /// The app's name. A helper (a browser's audio process, say) usually isn't a regular app, so this walks up to the
+    /// app that launched it.
     private nonisolated static func displayName(pid: Int32, bundleID: String?) -> String {
-        if let name = NSRunningApplication(processIdentifier: pid)?.localizedName, !name.isEmpty { return name }
-        if let last = bundleID?.split(separator: ".").last { return String(last) }
+        name(for: pid, bundleID: bundleID,
+             app: { pid in
+                 NSRunningApplication(processIdentifier: pid).map { (name: $0.localizedName, regular: $0.activationPolicy == .regular) }
+             },
+             parent: parentPID(of:))
+    }
+
+    /// The first regular app up the parent chain (at most four steps, never launchd), else the name the process itself
+    /// has, else its bundle ID's last meaningful component, else the pid.
+    nonisolated static func name(for pid: Int32, bundleID: String?,
+                                 app: (Int32) -> (name: String?, regular: Bool)?,
+                                 parent: (Int32) -> Int32?) -> String {
+        var current = pid
+        for _ in 0..<4 {
+            if let found = app(current), found.regular, let name = found.name, !name.isEmpty { return name }
+            guard let next = parent(current), next > 1, next != current else { break }
+            current = next
+        }
+        if let name = app(pid)?.name, !name.isEmpty { return name }
+        let parts = bundleID?.split(separator: ".").map(String.init) ?? []
+        if let last = parts.last {
+            // "….sidebar-browser.helper" says more as "sidebar-browser".
+            if last.lowercased().hasSuffix("helper"), parts.count >= 2 { return parts[parts.count - 2] }
+            return last
+        }
         return "pid \(pid)"
+    }
+
+    private nonisolated static func parentPID(of pid: Int32) -> Int32? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return Int32(bitPattern: info.pbi_ppid)
     }
 
     // MARK: Reading
