@@ -211,6 +211,10 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
   the only public picker. Whether it switches system audio is untested; one forum report (FB13521393) says it doesn't.
   A probe app for it is built on the M1 (`~/remote-work/airplay-probe`) but not run: it needs the owner to click the
   TV over Screen Sharing.
+- **High Stereo after a crash or kill:** Slide only switches the mode off if it switched it on, and it keeps that
+  ownership in memory. After a crash or `kill`, the mode stays on, and the next Slide treats it as someone else's.
+  It's harmless (the AirPods stay at 48 kHz) and clears when they disconnect. `Scripts/install.sh` quits Slide
+  properly for this reason. Persisting the ownership would fix it.
 - **The panel's checks run on the M1** (see CLAUDE.md). It runs with its lid closed, but Screen Sharing gives it a
   display that reports as the active built-in one, so the brightness slider shows there; a closed-lid Mac with an
   external monitor doesn't get it.
@@ -251,4 +255,13 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/Settings/AppearanceSettings.swift` | Live preview, preset cards, Customize |
 | `Slide/Settings/PreviewStage.swift` | Preview backgrounds; reads the bottom-centre crop of the wallpaper |
 | `Slide/Settings/GeneralSettings.swift` | Startup, keys, pill behaviour, Accessibility |
+| `Slide/Panel/PanelController.swift` | The Sound panel: glass `NSPanel` under the status item; its views exist only while open |
+| `Slide/Panel/SoundPanelView.swift`, `PanelDesign.swift` | Panel sections (Sound, Output, AirPods, Microphone, quick actions, footer) and their components; `PanelLinks` (System Settings pages) |
+| `Slide/Panel/SoundPanelModel.swift`, `PanelPrefs.swift` | What the panel shows and does; an observable mirror of the settings it toggles |
+| `Slide/Audio/AudioDevices.swift`, `Slide/Model/OutputDevice.swift`, `InputDevice.swift` | Output and input lists from CoreAudio, default device switching (tested) |
+| `Slide/Audio/HighStereo.swift`, `Slide/Model/QualityPolicy.swift` | AirPods High Stereo through `'btfo'`: when to engage and release (policy tested) |
+| `Slide/Audio/InstantMic.swift`, `Slide/Audio/InputMeter.swift`, `Slide/Model/LevelMeter.swift` | The silent AirPods mic stream; the panel's level meter (IOProc) and its maths (tested) |
+| `Slide/Model/AudioQuality.swift` | Quality badges, status captions, idle options (tested) |
+| `Slide/Settings/AirPodsSettings.swift` | AirPods tab: High-quality mic mode, Instant mic, when they switch off |
+| `Slide/Model/PanelChangeGuard.swift` | Keeps Slide's own pill and banner quiet for changes made in the panel (tested) |
 | `SlideTests/LevelTests.swift`, `PresetTests.swift`, `AudioOutputTests.swift` | Swift Testing suites |

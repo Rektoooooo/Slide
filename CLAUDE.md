@@ -7,7 +7,7 @@ Native macOS 26+ menu bar app (Apple silicon, `LSUIElement`) that replaces the s
 - `xcodebuild test -project Slide.xcodeproj -scheme Slide -destination 'platform=macOS'`: unit tests (`SlideTests`, Swift Testing). The gate for any logic change.
 - Build without the owner's signing: `xcodebuild -project Slide.xcodeproj -scheme Slide -configuration Release -derivedDataPath build CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= OTHER_CODE_SIGN_FLAGS= build` (app in `build/Build/Products/Release/Slide.app`).
 - `Scripts/install.sh` builds the last commit (not the working tree) and installs it to `/Applications/Slide.app`; it needs the Developer ID certificate.
-- Debug flags: `--snapshot <path>`, `--demo-banner low-battery|connected`, `--demo-power plugged|unplugged`. Read `Slide/App/SlideApp.swift` before launching with any other flag.
+- Debug flags: `--snapshot <path>`, `--demo-banner low-battery|connected`, `--demo-power plugged|unplugged`, `--onboarding <step>` (welcome, access, look, extras, done), and for the Sound panel `--open-panel [light|dark]`, `--keep-panel-open`, `--cycle-panel N` (for `footprint`). All of these show UI: M1 only. Read `Slide/App/SlideApp.swift` before launching with any other flag.
 - Anything visual: check the real running app with `screencapture`. `--snapshot` cannot render glass.
 - **HARD rule: UI and e2e checks run on the M1 build server, never on the owner's Mac.** That covers captures,
   clicks, posted events, and opening or closing the panel or Settings (`ssh m1`; see `~/.claude/m1-server.md`). Here,
