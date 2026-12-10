@@ -130,6 +130,15 @@ in windows `CGWindowListCopyWindowInfo` doesn't list. So a window watcher sees n
 (`CenterHUD`, "system banner") and logs. Control Center's banners draw above window level 2500, so an app's window
 can't cover them. Details in HANDOFF.md.
 
+## Don't drive the UI while the user is using the Mac (2026-12-10)
+A parallel session opened and closed Slide's panel over and over (from a second, debug copy of Slide) for its open/close
+test. The user couldn't use the Mac.
+**Rule:**
+- Scripted clicks, panel cycles, relaunch loops and posted events take the screen from the user. Ask before running
+  them, keep them short, and never run them in two sessions at once.
+- Prefer checks that need no UI: unit tests, `footprint` on a running process, or one capture after asking.
+- Stop any second copy of the app when done.
+
 ## Probe private routes in a real signed app, and read the framework's own debug log (2026-12-10)
 A command-line `swift -` probe got empty results that a signed app with a run loop also got, and IOBluetooth reported
 false errors. The real reasons were only in debug logs: missing entitlements, and a shim that deallocated its own
