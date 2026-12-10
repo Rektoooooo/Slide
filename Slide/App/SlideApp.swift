@@ -50,11 +50,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Testing aids for the Sound panel. `--open-panel` opens it once after launch (`--open-panel light` or `dark`
-    /// forces the app's appearance), `--keep-panel-open` stops focus changes and outside clicks from closing it, and
-    /// `--cycle-panel N` opens and closes it N times (for `footprint`).
+    /// forces the app's appearance), `--keep-panel-open` stops focus changes and outside clicks from closing it,
+    /// `--cycle-panel N` opens and closes it N times (for `footprint`), and `--demo-airpods` shows a pretend pair's
+    /// listening mode (nothing is written to any device).
     private func startPanelTestingAids(_ args: [String]) {
         let panel = MenuBarController.shared.panel
         panel.keepOpen = args.contains("--keep-panel-open")
+        if args.contains("--demo-airpods") { panel.model.listeningMode.startDemo() }
         if let index = args.firstIndex(of: "--open-panel") {
             let appearances: [String: NSAppearance.Name] = ["light": .aqua, "dark": .darkAqua]
             if args.indices.contains(index + 1), let name = appearances[args[index + 1]] {

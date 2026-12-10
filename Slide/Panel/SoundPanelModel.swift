@@ -8,6 +8,8 @@ import os
 final class SoundPanelModel {
     let devices = AudioDevices()
     let prefs = PanelPrefs()
+    /// The current output's AirPods listening mode, followed while the panel shows.
+    let listeningMode = ListeningModeControl()
     /// Battery levels by Bluetooth address. Read while the panel shows; the last reading is kept, so a reopened panel
     /// starts at the right height.
     private(set) var batteries: [String: DeviceBattery] = [:]
@@ -59,6 +61,7 @@ final class SoundPanelModel {
     /// been cancelled yet.
     func panelDidHide() {
         prefs.stop()
+        listeningMode.stop()
         activeMeter?.stop()
         activeMeter = nil
         meterLevel = 0
@@ -84,6 +87,25 @@ final class SoundPanelModel {
     }
 
     // MARK: AirPods
+
+    /// The AirPods section shows for an output with High Stereo or a listening mode.
+    var showsAirPodsSection: Bool { highStereo.outputSupportsHighStereo || listeningMode.available }
+
+    /// Follows the current output's listening mode until cancelled. The panel's views own the task, so it ends when
+    /// the panel closes or the output changes.
+    func followListeningMode() async {
+        guard let device = current?.objectID else { return }
+        listeningMode.follow(device)
+        // Cancelled tasks can end after the next one started following another output: only stop our own.
+        defer { listeningMode.stop(ifFollowing: device) }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(3600))
+        }
+    }
+
+    func setListeningMode(_ mode: ListeningMode) {
+        listeningMode.set(mode)
+    }
 
     func setHighStereo(_ on: Bool) {
         write(PrefKey.highStereo, on)

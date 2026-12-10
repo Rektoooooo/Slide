@@ -62,6 +62,10 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - [ ] Option+Shift+volume moves in quarter steps. Option alone passes through and opens Sound settings, as in macOS.
 - [ ] Volume up while muted unmutes. Presses past 0 or 100 rubber-band.
 - [x] AirPods show their own glyph (AirPods Pro 3 checked live: model UID `2027 4c`, `airpods.pro.gen3`).
+- [x] AirPods listening mode through `'lstm'`: Noise Cancellation and back, confirmed by ear, held while playing
+      (probe tool, 2026-12-10).
+- [ ] The Sound panel's Listening Mode row on real AirPods: each mode, Adaptive's value, and a change made on the
+      AirPods showing in the open panel (checked on the M1 only with `--demo-airpods`).
 - [ ] Other headphones show the headphones icon; switching back to the speakers shows speaker waves.
 - [x] Device banner on output switches: Rings and Compact, battery from `system_profiler` (AirPods Pro 3 checked
       live, buds and case), morph into the pill on a key press, nothing while paused, speakers optional.
@@ -147,8 +151,21 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
     - **No byte came back in 12 s, and the AirPods ignored the mode commands**, tested twice and confirmed by ear.
     - bluetoothd runs the protocol in-stack ("Stack.AAP … still have connection … cid=…") and holds the only session
       the AirPods serve.
-- **Conclusion: AirPods Listening Mode, Spatial Audio and Conversation Awareness can't be read or set by a Developer ID
-  app on macOS 27.** Slide shows battery and audio quality and links to the AirPods settings instead.
+- **Conclusion for those routes:** none of them reads or sets Listening Mode, Spatial Audio or Conversation Awareness
+  from a Developer ID app on macOS 27. **Listening Mode works through the Bluetooth audio driver instead (next bullet).**
+- **Listening Mode: BTAudioHALPlugin's property `'lstm'` works** (found and tested 2026-12-10, AirPods Pro 3).
+  - The AirPods output device declares about 90 custom properties (selector `'cust'`, a list of
+    `{selector, data type, qualifier type}`); `'btfo'` is one of them. `'lstm'` is a `UInt32`, global scope, settable:
+    1 Off, 2 Noise Cancellation, 3 Transparency, 4 Adaptive (the AirPods protocol's values). 3 and 2 are confirmed
+    against macOS's AirPods menu and by ear; 1 and 4 come from the protocol.
+  - Writing 2 switched the AirPods to Noise Cancellation (confirmed by the user's ears). It read back within 0.3 s and
+    held for 30 s **while audio played**, unlike `'btfo'`. The property listener fired at once, both ways. High-quality
+    mic mode and Instant mic were on at the time. Writing 3 put Transparency back.
+  - The driver passes it on to bluetoothd (`kBTAudioMsgPropertyListenMode`), which holds the entitlements Slide
+    lacks. It's the same path as `'btfo'`.
+  - `'lsms'` (`UInt32`, read-only) reads 7 while macOS's menu offers Transparency, Adaptive and Noise Cancellation.
+    Slide reads it as one bit per mode from Noise Cancellation up (`ListeningMode.offered`); other models are unchecked.
+  - Not tried yet: whether other custom properties on that list cover Conversation Awareness or Spatial Audio.
 - **Side effect while probing:** the default output flipped between the AirPods and the speakers six times
   (coreaudiod "Default output Route changed") while a probe opened and closed AAP channels and another session
   switched outputs. Don't run audio-routing tests in parallel.
@@ -175,6 +192,10 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
     the system's privacy indicator; no app can hide it.
   - Instant mic needs the `com.apple.security.device.audio-input` entitlement (hardened runtime). Without it, macOS
     refused without asking and the switch flipped back.
+  - Slide switches off only a mode it owns: one it switched on, or one it finds on while the setting is on (left by a
+    copy that crashed or was killed; `QualityPolicy.adoptsExistingMode`). By the code, before that rule a reinstall
+    through the old `pkill` left the mode on, and the panel's switch then wrote nothing when turned off (not seen on
+    hardware). A mode found on while the setting is off is still left alone.
 
 ## Battery time estimates
 - **IOKit's power-source API:** while a charge limit is set, its `Time to Full Charge` stays `-1`, and `pmset` says
@@ -211,10 +232,6 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
   the only public picker. Whether it switches system audio is untested; one forum report (FB13521393) says it doesn't.
   A probe app for it is built on the M1 (`~/remote-work/airplay-probe`) but not run: it needs the owner to click the
   TV over Screen Sharing.
-- **High Stereo after a crash or kill:** Slide only switches the mode off if it switched it on, and it keeps that
-  ownership in memory. After a crash or `kill`, the mode stays on, and the next Slide treats it as someone else's.
-  It's harmless (the AirPods stay at 48 kHz) and clears when they disconnect. `Scripts/install.sh` quits Slide
-  properly for this reason. Persisting the ownership would fix it.
 - **The panel's checks run on the M1** (see CLAUDE.md). It runs with its lid closed, but Screen Sharing gives it a
   display that reports as the active built-in one, so the brightness slider shows there; a closed-lid Mac with an
   external monitor doesn't get it.
@@ -260,6 +277,7 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 | `Slide/Panel/SoundPanelModel.swift`, `PanelPrefs.swift` | What the panel shows and does; an observable mirror of the settings it toggles |
 | `Slide/Audio/AudioDevices.swift`, `Slide/Model/OutputDevice.swift`, `InputDevice.swift` | Output and input lists from CoreAudio, default device switching (tested) |
 | `Slide/Audio/HighStereo.swift`, `Slide/Model/QualityPolicy.swift` | AirPods High Stereo through `'btfo'`: when to engage and release (policy tested) |
+| `Slide/Audio/ListeningModeControl.swift`, `Slide/Model/ListeningMode.swift` | AirPods listening mode through `'lstm'`: read, set and follow it; which modes to offer (tested). `--demo-airpods` shows a pretend pair |
 | `Slide/Audio/InstantMic.swift`, `Slide/Audio/InputMeter.swift`, `Slide/Model/LevelMeter.swift` | The silent AirPods mic stream; the panel's level meter (IOProc) and its maths (tested) |
 | `Slide/Model/AudioQuality.swift` | Quality badges, status captions, idle options (tested) |
 | `Slide/Settings/AirPodsSettings.swift` | AirPods tab: High-quality mic mode, Instant mic, when they switch off |

@@ -13,7 +13,7 @@ struct SoundPanelRoot: View {
             PanelDivider()
             OutputSection(model: model)
             PanelDivider()
-            if model.highStereo.outputSupportsHighStereo {
+            if model.showsAirPodsSection {
                 AirPodsSection(model: model, close: close)
                 PanelDivider()
             }
@@ -29,6 +29,8 @@ struct SoundPanelRoot: View {
         .frame(width: PanelController.width)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { sizeChanged($0) }
+        // Follows the current output's listening mode; restarted when the output changes, cancelled with the panel.
+        .task(id: model.current?.objectID) { await model.followListeningMode() }
     }
 }
 
@@ -249,7 +251,7 @@ struct BatteryLabel: View {
 
 // MARK: - AirPods
 
-/// High Stereo and the instant microphone, while the output is AirPods-like Bluetooth audio.
+/// The listening mode, High Stereo and the instant microphone, each while the output offers it.
 struct AirPodsSection: View {
     let model: SoundPanelModel
     var close: () -> Void
@@ -258,18 +260,44 @@ struct AirPodsSection: View {
         let prefs = model.prefs
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("AirPods")
-            PanelSwitchRow(title: "High-quality mic mode", caption: model.highStereo.status.panelCaption,
-                           isOn: Binding(get: { prefs.highStereo }, set: { model.setHighStereo($0) }))
-            PanelSwitchRow(title: "Instant mic",
-                           caption: "Keeps the AirPods mic ready, so calls start at once. Shows the mic indicator.",
-                           isOn: Binding(get: { prefs.instantMic }, set: { model.setInstantMic($0) }),
-                           enabled: prefs.highStereo)
+            if model.listeningMode.available {
+                ListeningModeRow(control: model.listeningMode) { model.setListeningMode($0) }
+            }
+            if model.highStereo.outputSupportsHighStereo {
+                PanelSwitchRow(title: "High-quality mic mode", caption: model.highStereo.status.panelCaption,
+                               isOn: Binding(get: { prefs.highStereo }, set: { model.setHighStereo($0) }))
+                PanelSwitchRow(title: "Instant mic",
+                               caption: "Keeps the AirPods mic ready, so calls start at once. Shows the mic indicator.",
+                               isOn: Binding(get: { prefs.instantMic }, set: { model.setInstantMic($0) }),
+                               enabled: prefs.highStereo)
+            }
             MenuRow(action: {
                 close()
                 PanelLinks.openBluetoothSettings()
             }) {
                 Text("AirPods Settings…").font(.system(size: 13))
             }
+        }
+    }
+}
+
+/// The listening modes the AirPods offer. The selected one is what the AirPods report (or the one just asked for,
+/// until they confirm it).
+struct ListeningModeRow: View {
+    let control: ListeningModeControl
+    var select: (ListeningMode) -> Void
+
+    var body: some View {
+        if let shown = control.shown {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Listening Mode")
+                    .font(.system(size: 13))
+                CapsuleSwitch(options: control.offered,
+                              selection: Binding(get: { shown }, set: { select($0) }),
+                              title: \.title, label: "Listening Mode")
+            }
+            .padding(.horizontal, PanelMetrics.inset)
+            .padding(.vertical, 5)
         }
     }
 }

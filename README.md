@@ -27,6 +27,8 @@
 - **Better AirPods audio on calls.** As soon as an app uses the AirPods mic, macOS drops them to 24 kHz call quality.
   High-quality mic mode keeps them at 48 kHz stereo instead, and Instant mic keeps the mic ready so calls start at
   once. Both are off until you turn them on.
+- **AirPods listening mode from the panel.** Switch between Transparency, Adaptive and Noise Cancellation, as in
+  macOS's AirPods menu.
 - **It knows what's playing the sound.** AirPods, headphones and speakers each get their own icon. When AirPods or
   Bluetooth headphones connect, a banner shows their battery, buds and case, and warns you at 20 % and 10 %.
 - **Island mode.** On a MacBook Pro with a camera notch, the HUD can grow out of the notch instead.
@@ -109,7 +111,8 @@ grant it again after each rebuild.
 
 Slide is written in Swift 6 with strict concurrency. It uses SwiftUI for the views and AppKit for the panel and the
 menu bar. The volume and the microphone go through CoreAudio, and the keys through a `CGEventTap`. High-quality mic
-mode sets a private property of macOS's Bluetooth audio driver, the same one other AirPods tools use.
+mode and the AirPods listening mode set private properties of macOS's Bluetooth audio driver (High-quality mic mode
+uses the same one other AirPods tools use).
 
 ## License
 
