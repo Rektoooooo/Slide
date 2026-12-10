@@ -202,8 +202,9 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
   the only public picker. Whether it switches system audio is untested; one forum report (FB13521393) says it doesn't.
   A probe app for it is built on the M1 (`~/remote-work/airplay-probe`) but not run: it needs the owner to click the
   TV over Screen Sharing.
-- **The panel's checks run on the M1** (see CLAUDE.md). Its lid is closed, so its speakers stay hardware-muted and the
-  panel shows "Muted" there: that's correct, not a bug.
+- **The panel's checks run on the M1** (see CLAUDE.md). It runs with its lid closed, but Screen Sharing gives it a
+  display that reports as the active built-in one, so the brightness slider shows there; a closed-lid Mac with an
+  external monitor doesn't get it.
 
 ## Map of the code
 | File | Role |
