@@ -194,6 +194,12 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - The pill only shows for brightness changes made with the keys, not for auto-brightness.
 - The brightness keys always control the built-in display. An external monitor stays with BetterDisplay.
 - Release: once tested, run `Scripts/release.sh` (notarized zip + DMG), then create a GitHub release.
+- **Sound panel: no AirPlay targets yet** (checked 2026-12-10 on the M1, which sees an AirPlay TV). Apple's Sound
+  menu and System Settings list AirPlay speakers and TVs, but CoreAudio has no device for one until it's selected, so
+  the panel's list (built from CoreAudio) leaves them out. Listing them needs AirPlay route discovery: try the public
+  `AVRouteDetector` / `AVRoutePickerView` first (private `AVOutputContext` saw no devices in the AirPods probes).
+- **The panel's checks run on the M1** (see CLAUDE.md). Its lid is closed, so its speakers stay hardware-muted and the
+  panel shows "Muted" there: that's correct, not a bug.
 
 ## Map of the code
 | File | Role |
