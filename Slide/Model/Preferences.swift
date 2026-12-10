@@ -32,6 +32,14 @@ enum PrefKey {
     static let hasOnboarded = "hasOnboarded"
     /// The banner for plugging in and unplugging the charger.
     static let powerBanner = "powerBanner"
+    /// Keep AirPods in High Stereo (48 kHz stereo even while the microphone is in use).
+    static let highStereo = "highStereo"
+    /// Hold the AirPods microphone open with a silent stream so calls start instantly.
+    static let instantMic = "instantMic"
+    /// Minutes of inactivity before High Stereo is released; 0 = never.
+    static let idleReleaseMinutes = "idleReleaseMinutes"
+    /// Release High Stereo while the screen is locked or the Mac sleeps.
+    static let releaseOnLockAndSleep = "releaseOnLockAndSleep"
 }
 
 /// Which Liquid Glass the pill's track uses.
@@ -84,6 +92,10 @@ enum PrefDefault {
     static let micInMenuBar = true
     static let hasOnboarded = false
     static let powerBanner = true
+    static let highStereo = false
+    static let instantMic = false
+    static let idleReleaseMinutes = 10
+    static let releaseOnLockAndSleep = true
 }
 
 /// Reads settings outside SwiftUI (the key handler and the panel).
@@ -114,6 +126,10 @@ enum Prefs {
             PrefKey.micInMenuBar: PrefDefault.micInMenuBar,
             PrefKey.hasOnboarded: PrefDefault.hasOnboarded,
             PrefKey.powerBanner: PrefDefault.powerBanner,
+            PrefKey.highStereo: PrefDefault.highStereo,
+            PrefKey.instantMic: PrefDefault.instantMic,
+            PrefKey.idleReleaseMinutes: PrefDefault.idleReleaseMinutes,
+            PrefKey.releaseOnLockAndSleep: PrefDefault.releaseOnLockAndSleep,
         ])
     }
 
@@ -132,6 +148,10 @@ enum Prefs {
     static var micInMenuBar: Bool { UserDefaults.standard.bool(forKey: PrefKey.micInMenuBar) }
     static var hasOnboarded: Bool { UserDefaults.standard.bool(forKey: PrefKey.hasOnboarded) }
     static var powerBanner: Bool { UserDefaults.standard.bool(forKey: PrefKey.powerBanner) }
+    static var highStereo: Bool { UserDefaults.standard.bool(forKey: PrefKey.highStereo) }
+    static var instantMic: Bool { UserDefaults.standard.bool(forKey: PrefKey.instantMic) }
+    static var idleReleaseMinutes: Int { max(0, UserDefaults.standard.integer(forKey: PrefKey.idleReleaseMinutes)) }
+    static var releaseOnLockAndSleep: Bool { UserDefaults.standard.bool(forKey: PrefKey.releaseOnLockAndSleep) }
     static var micShortcut: MicShortcut {
         MicShortcut(rawValue: UserDefaults.standard.string(forKey: PrefKey.micShortcut) ?? "") ?? PrefDefault.micShortcut
     }

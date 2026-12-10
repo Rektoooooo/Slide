@@ -9,6 +9,10 @@ Native macOS 26+ menu bar app (Apple silicon, `LSUIElement`) that replaces the s
 - `Scripts/install.sh` builds the last commit (not the working tree) and installs it to `/Applications/Slide.app`; it needs the Developer ID certificate.
 - Debug flags: `--snapshot <path>`, `--demo-banner low-battery|connected`, `--demo-power plugged|unplugged`. Read `Slide/App/SlideApp.swift` before launching with any other flag.
 - Anything visual: check the real running app with `screencapture`. `--snapshot` cannot render glass.
+- **HARD rule: UI and e2e checks run on the M1 build server, never on the owner's Mac.** That covers captures,
+  clicks, posted events, and opening or closing the panel or Settings (`ssh m1`; see `~/.claude/m1-server.md`). Here,
+  only builds, unit tests and read-only probes. A check that needs this Mac's hardware (its AirPods, its notch) needs
+  the owner's OK first, as one short step.
 
 ## Stack and skills
 Swift 6 with `SWIFT_STRICT_CONCURRENCY: complete`, macOS 26.0, Xcode 26+. Plain AppKit entry point, SwiftUI views, `NSPanel` HUD, `NSStatusItem`. CoreAudio for volume and mic, `CGEventTap` for media keys, a Carbon hotkey, IOKit for power. Brightness uses the private DisplayServices framework via `dlopen`, which is why the app is unsandboxed. No Sparkle, no network access.
