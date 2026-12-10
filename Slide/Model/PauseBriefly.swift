@@ -8,6 +8,9 @@ enum PauseOutcome: Equatable, Sendable {
     case outputStayedBusy
     /// The output went idle but the mode didn't take (or confirm); playback was resumed anyway.
     case didNotHold
+    /// The key reached another app (it started playing) instead of pausing what holds the output: pressed again at
+    /// once to undo.
+    case reachedAnotherApp
 }
 
 /// "Pause briefly" as a pure state machine: the runner presses play/pause, then asks `next` every `tick` with what it
@@ -20,6 +23,8 @@ struct PauseBriefly {
         var outputRunning: Bool
         /// High Stereo's status is `.on` and its confirming re-read is done.
         var modeConfirmed: Bool
+        /// An app that wasn't playing to the output before the press now is: the key started it.
+        var anotherAppStarted = false
     }
 
     enum Step: Equatable, Sendable {
@@ -51,6 +56,7 @@ struct PauseBriefly {
             phase = .waitingForIdle(ticks: 0)
             return .pressPlayPause
         case .waitingForIdle(let ticks):
+            if observation.anotherAppStarted { return finish(.reachedAnotherApp) }
             if observation.outputRunning {
                 if ticks + 1 >= Self.idleTimeoutTicks { return finish(.outputStayedBusy) }
                 phase = .waitingForIdle(ticks: ticks + 1)
@@ -93,6 +99,8 @@ struct PauseBriefly {
         case .outputStayedBusy:
             "\(names.first ?? "Audio") kept the output busy after pausing. Pause it yourself to switch."
         case .didNotHold: "The AirPods didn't take the mode. Try again in a moment."
+        case .reachedAnotherApp:
+            "The pause key reached another app, not \(names.first ?? "what's playing"). Pause it yourself to switch."
         }
     }
 }

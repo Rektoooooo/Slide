@@ -102,5 +102,22 @@ struct PauseBrieflyTests {
         #expect(PauseBriefly.message(for: .outputStayedBusy, names: ["Tunely"]) == "Tunely kept the output busy after pausing. Pause it yourself to switch.")
         #expect(PauseBriefly.message(for: .outputStayedBusy, names: []) == "Audio kept the output busy after pausing. Pause it yourself to switch.")
         #expect(PauseBriefly.message(for: .didNotHold, names: []) == "The AirPods didn't take the mode. Try again in a moment.")
+        #expect(PauseBriefly.message(for: .reachedAnotherApp, names: ["Browsy"]) == "The pause key reached another app, not Browsy. Pause it yourself to switch.")
+    }
+
+    /// The key started another app (it went to the last "now playing" one): undo at once, not after the 4 s wait.
+    @Test func anotherAppStartingUndoesAtOnce() {
+        let started = Obs(outputRunning: true, modeConfirmed: false, anotherAppStarted: true)
+        let steps = run([busy, busy, busy, started])
+        #expect(steps.last == .pressPlayPauseAndFinish(.reachedAnotherApp))
+        #expect(steps.count == 4)
+        #expect(presses(steps) == 2)
+    }
+
+    /// Once the output went idle, a late arrival doesn't turn a good run into an undo.
+    @Test func anotherAppAfterIdleDoesNotUndo() {
+        let late = Obs(outputRunning: false, modeConfirmed: false, anotherAppStarted: true)
+        let steps = run([busy, idle, late, confirmed])
+        #expect(steps.last == .pressPlayPauseAndFinish(.switched))
     }
 }

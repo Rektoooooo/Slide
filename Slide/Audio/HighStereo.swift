@@ -139,10 +139,16 @@ final class HighStereo {
         guard started, !pausing, status == .waitingForPlaybackToStop, outputID != kAudioObjectUnknown else { return nil }
         pausing = true
         defer { pausing = false }
+        // Who plays to the output before the press: an app that joins them afterwards was started by the key (it went
+        // to the last "now playing" app, not to what holds the output), so the run undoes at once.
+        let output = outputID
+        let before = Set(await MicUsers.read(outputDevice: output).map(\.pid))
         var machine = PauseBriefly()
         while true {
             let running = (getUInt32(outputID, UInt32(kAudioDevicePropertyDeviceIsRunningSomewhere)) ?? 0) != 0
-            switch machine.next(.init(outputRunning: running, modeConfirmed: status == .on && !confirming)) {
+            let started = await MicUsers.read(outputDevice: output).contains { !before.contains($0.pid) }
+            switch machine.next(.init(outputRunning: running, modeConfirmed: status == .on && !confirming,
+                                      anotherAppStarted: started)) {
             case .pressPlayPause:
                 MediaPlayback.postPlayPause()
             case .wait:
