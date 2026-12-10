@@ -141,6 +141,12 @@ plus bluetoothd's log.
 - Decode CoreAudio errors as four-char codes: `'!siz'` meant a wrong size, not "unreadable".
 - Don't run audio-routing tests in two sessions at once.
 
+## Gate a commit on the remote test's real exit status (2026-12-10)
+A `rsync … && ssh m1 "…xcodebuild test… | grep …; rm …" && git commit` chain committed a build that didn't compile:
+the ssh command's status was the last command's (`rm`), not xcodebuild's.
+**Rule:** inside the ssh command, save xcodebuild's status (`xcodebuild … > log 2>&1; R=$?; grep … log; exit $R`), and
+commit only after it reports success.
+
 ## A new privacy-gated API needs its hardened-runtime entitlement (2026-12-10)
 Instant mic called `AVCaptureDevice.requestAccess(for: .audio)`. Slide runs with the hardened runtime and had no
 entitlements, so macOS refused at once without showing the prompt, and the switch silently flipped back. Unit tests

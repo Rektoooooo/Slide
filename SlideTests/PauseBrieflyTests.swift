@@ -90,12 +90,11 @@ struct PauseBrieflyTests {
         #expect(MediaKeyEvent.decode(data1: up) == nil)
     }
 
-    @Test func playingCaptions() {
-        #expect(PauseBriefly.playingCaption(names: []) == "Audio is playing, so the switch waits for a pause.")
-        #expect(PauseBriefly.playingCaption(names: ["Tunely"]) == "Tunely is playing, so the switch waits for a pause.")
-        #expect(PauseBriefly.playingCaption(names: ["Tunely", "Tunely"]) == "Tunely is playing, so the switch waits for a pause.")
-        #expect(PauseBriefly.playingCaption(names: ["Tunely", "Clipper"]) == "Tunely and Clipper are playing, so the switch waits for a pause.")
-        #expect(PauseBriefly.playingCaption(names: ["Tunely", "Clipper", "Podder"]) == "Tunely and 2 other apps are playing, so the switch waits for a pause.")
+    @Test func buttonCaptions() {
+        #expect(PauseBriefly.buttonCaption(names: []) == "Pauses playback for a few seconds, switches, then resumes.")
+        #expect(PauseBriefly.buttonCaption(names: ["Tunely"]) == "Pauses Tunely for a few seconds, switches, then resumes.")
+        #expect(PauseBriefly.buttonCaption(names: ["Tunely", "Tunely"]) == "Pauses Tunely for a few seconds, switches, then resumes.")
+        #expect(PauseBriefly.buttonCaption(names: ["Tunely", "Clipper"]) == "Pauses playback for a few seconds, switches, then resumes.")
     }
 
     @Test func resultMessages() {

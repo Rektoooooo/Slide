@@ -78,16 +78,12 @@ struct PauseBriefly {
 
     // MARK: Captions
 
-    /// The line above the button: who is playing, and why the switch waits.
-    static func playingCaption(names: [String]) -> String {
-        var seen = Set<String>()
-        let unique = names.filter { seen.insert($0).inserted }
-        switch unique.count {
-        case 0: return "Audio is playing, so the switch waits for a pause."
-        case 1: return "\(unique[0]) is playing, so the switch waits for a pause."
-        case 2: return "\(unique[0]) and \(unique[1]) are playing, so the switch waits for a pause."
-        default: return "\(unique[0]) and \(unique.count - 1) other apps are playing, so the switch waits for a pause."
-        }
+    /// The line next to the button. The play/pause key reaches the app macOS considers "now playing", so a single app
+    /// playing is named; with none or several, it stays general.
+    static func buttonCaption(names: [String]) -> String {
+        let unique = Array(Set(names))
+        let what = unique.count == 1 ? unique[0] : "playback"
+        return "Pauses \(what) for a few seconds, switches, then resumes."
     }
 
     /// The result line for a failed run; nil for `.switched` (the row disappears).

@@ -129,11 +129,9 @@ struct PauseBrieflyRow: View {
         if model.highStereo.status == .waitingForPlaybackToStop {
             let names = playing.map(\.name)
             VStack(alignment: .leading, spacing: 6) {
-                Text(PauseBriefly.playingCaption(names: names))
-                    .foregroundStyle(.secondary)
                 HStack(spacing: 8) {
                     PanelPillButton(title: running ? "Switching…" : "Pause briefly", enabled: !running) { start() }
-                    Text("Pauses for a few seconds, switches, then resumes.")
+                    Text(PauseBriefly.buttonCaption(names: names))
                         .foregroundStyle(.tertiary)
                         .lineLimit(2)
                 }
