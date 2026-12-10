@@ -124,6 +124,23 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
   - `ShowLowBatteryNotification` is the classic notification, not this banner.
   - `BatteryWarningsDisabled` would silence the Mac's real low-battery warnings, so it wasn't tried.
 
+## AirPods controls and High Stereo (probes 2026-12-10, macOS 27.2, AirPods Pro 3)
+- **The `AVOutputDevice` route is closed.** It has getters and setters for listening mode, head-tracked spatial audio and
+  conversation detection, but `AVOutputContext.sharedSystemAudioContext` is nil, and a discovery session finds 0 devices,
+  even in a Developer ID-signed app with a run loop. Treat it as entitlement-gated.
+- **The `AADeviceManager` route is closed** (AudioAccessoryServices, what Control Center uses). `activateWithCompletion:`
+  fails: `BTErrorDomain -71168 kMissingEntitlementErr (Missing entitlement 'com.apple.AudioAccessoryServices')`. Its
+  `AADeviceConfig` has `listeningMode`, `spatialAudioMode` and `conversationDetectConfig`, but only for entitled processes.
+- **Still to probe** (it needs Bluetooth permission):
+  - `IOBluetooth`'s hidden `IOBluetoothDevice.listeningMode` / `setListeningMode:` / `isTransparencySupported` (the old
+    NoiseBuddy route);
+  - CoreBluetooth's `CBDevice` / `CBDeviceSettings` (`listeningMode`, `spatialAudioMode`, `conversationDetectConfig`, with
+    setters).
+- **High Stereo HFP:** BTAudioHALPlugin's property `'btfo'` (global scope) on both AirPods audio devices, input and output.
+  - It's readable and settable, and its value is a CFDictionary `{kBluetoothAudioDevicePropertyFormat = 1}`. Read it as
+    an `Unmanaged<CFTypeRef>` (8 bytes); a 4-byte read fails with `'!siz'`.
+  - The third-party app Airband holds it at 1 while it runs, so Slide and Airband must not both drive it.
+
 ## Battery time estimates
 - **IOKit's power-source API:** while a charge limit is set, its `Time to Full Charge` stays `-1`, and `pmset` says
   "(no estimate)" at first.
