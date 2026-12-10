@@ -13,8 +13,8 @@ import IOKit
 ///   mouse is connected (it blocks the mode).
 /// - It releases (writes 0) only when Slide itself engaged it. A mode that was already on is left alone.
 ///
-/// `SlideController` owns it. Call `start()` to begin, `stop()` to end (also on app quit), and
-/// `settingsChanged()` after any of the four preferences changes.
+/// `SlideController` owns it. Call `start()` to begin and `stop()` to end (also on app quit). It follows the four
+/// preferences itself, whoever writes them (`observePreferences`).
 @MainActor @Observable
 final class HighStereo {
     /// What a UI shows.
@@ -33,6 +33,8 @@ final class HighStereo {
     @ObservationIgnored private var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
 
     // Environment samples.
+    /// The four preferences as last seen, so a defaults write that touched something else is ignored.
+    @ObservationIgnored private var seenPreferences = QualityPreferences.current
     @ObservationIgnored private var asleep = false
     @ObservationIgnored private var screenLocked = false
     @ObservationIgnored private var airbandRunning = false
@@ -78,6 +80,7 @@ final class HighStereo {
         observe(distributed, Notification.Name("com.apple.screenIsLocked")) { $0.screenLocked = true }
         observe(distributed, Notification.Name("com.apple.screenIsUnlocked")) { $0.screenLocked = false; $0.engageSuppressed = false }
         observe(NotificationCenter.default, NSApplication.willTerminateNotification) { $0.stop() }
+        observePreferences()
 
         attach()
         evaluate()
@@ -103,10 +106,23 @@ final class HighStereo {
         status = .off
     }
 
-    /// A preference changed (`highStereo`, `instantMic`, `idleReleaseMinutes` or `releaseOnLockAndSleep`).
+    /// A preference changed (`highStereo`, `instantMic`, `idleReleaseMinutes` or `releaseOnLockAndSleep`). Safe to
+    /// repeat: a second call finds the write confirming and engages nothing twice.
     func settingsChanged() {
+        seenPreferences = .current
         engageSuppressed = false
         evaluate()
+    }
+
+    /// Re-evaluates when one of the four preferences differs from the last value seen. `UserDefaults` posts for every
+    /// write in the app, so the comparison keeps the unrelated ones from triggering an evaluation.
+    private func observePreferences() {
+        seenPreferences = .current
+        let token = Self.makeObserver(NotificationCenter.default, UserDefaults.didChangeNotification) { [weak self] in
+            guard let self, QualityPreferences.current != seenPreferences else { return }
+            settingsChanged()
+        }
+        observers.append((NotificationCenter.default, token))
     }
 
     // MARK: Policy
@@ -425,5 +441,18 @@ final class HighStereo {
         var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr, let value else { return nil }
         return value.takeRetainedValue() as String
+    }
+}
+
+/// The preferences `HighStereo` reads, for spotting a change.
+private struct QualityPreferences: Equatable {
+    var highStereo: Bool
+    var instantMic: Bool
+    var idleReleaseMinutes: Int
+    var releaseOnLockAndSleep: Bool
+
+    @MainActor static var current: QualityPreferences {
+        QualityPreferences(highStereo: Prefs.highStereo, instantMic: Prefs.instantMic,
+                           idleReleaseMinutes: Prefs.idleReleaseMinutes, releaseOnLockAndSleep: Prefs.releaseOnLockAndSleep)
     }
 }

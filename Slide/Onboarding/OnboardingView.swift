@@ -345,15 +345,15 @@ struct OnboardingView: View {
                     TipCard(symbol: "hand.draw.fill", tint: .blue, title: "Drag the pill", text: "Slide along it to set the level.")
                 }
                 if showMenuBarIcon {
-                    TipCard(symbol: "menubar.arrow.up.rectangle", tint: .indigo, title: "Scroll the icon",
-                            text: "In the menu bar, for the volume.")
+                    TipCard(symbol: "menubar.arrow.up.rectangle", tint: .indigo, title: "Click the icon",
+                            text: "Sound panel. Scroll for volume.")
                 }
                 if micShortcutEnabled {
                     TipCard(symbol: "mic.slash.fill", tint: .red, title: "Mute the mic",
                             text: "Press \(micShortcut.title) in any app.")
                 }
                 TipCard(symbol: "gearshape.fill", tint: .gray, title: "Settings",
-                        text: showMenuBarIcon ? "In the menu bar icon's menu." : "Open Slide again to get there.")
+                        text: showMenuBarIcon ? "In the Sound panel." : "Open Slide again to get there.")
             }
         }
     }

@@ -45,3 +45,17 @@ extension QualityStatus {
         }
     }
 }
+
+/// The choices for "Switch off after" in the AirPods tab, in minutes of inactivity. 0 means never.
+enum IdleReleaseOption {
+    static let minutes = [0, 5, 10, 15, 30]
+
+    /// The choices, plus `current` when a stored value isn't one of them (so the picker never shows an empty selection).
+    static func options(including current: Int) -> [Int] {
+        minutes.contains(current) ? minutes : (minutes + [current]).sorted()
+    }
+
+    static func title(_ minutes: Int) -> String {
+        minutes == 0 ? "Never" : "\(minutes) minutes"
+    }
+}

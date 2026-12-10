@@ -43,3 +43,16 @@ struct AudioQualityTests {
         #expect(QualityStatus.on.panelCaption == "48 kHz stereo, even while the mic is in use")
     }
 }
+
+struct IdleReleaseOptionTests {
+    @Test func offersNeverAndTheFiveChoices() {
+        #expect(IdleReleaseOption.minutes == [0, 5, 10, 15, 30])
+        #expect(IdleReleaseOption.title(0) == "Never")
+        #expect(IdleReleaseOption.title(15) == "15 minutes")
+    }
+
+    @Test func keepsAStoredValueThatIsNotAChoice() {
+        #expect(IdleReleaseOption.options(including: 10) == [0, 5, 10, 15, 30])
+        #expect(IdleReleaseOption.options(including: 7) == [0, 5, 7, 10, 15, 30])
+    }
+}

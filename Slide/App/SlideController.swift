@@ -373,9 +373,22 @@ final class SlideController {
         status.updateBrightness(level)
     }
 
-    /// A Sound panel setting that High Stereo reads changed (`highStereo` or `instantMic`).
-    func qualitySettingsChanged() {
-        highStereo.settingsChanged()
+    /// Turns Instant mic on or off for every UI (the Sound panel and the AirPods tab) and returns the resulting state.
+    /// Turning it on without Microphone permission asks for it first, and only switches on if it is granted. If it was
+    /// refused before, macOS won't ask again: System Settings opens at Microphone instead of the switch failing
+    /// silently. `HighStereo` follows the preference by itself (see `HighStereo.observePreferences`).
+    @discardableResult
+    func setInstantMic(_ on: Bool) async -> Bool {
+        guard on, !InstantMic.permissionGranted else {
+            UserDefaults.standard.set(on, forKey: PrefKey.instantMic)
+            return on
+        }
+        guard !InstantMic.permissionRefused else {
+            PanelLinks.openMicrophonePrivacy()
+            return Prefs.instantMic
+        }
+        if await InstantMic.requestPermission() { UserDefaults.standard.set(true, forKey: PrefKey.instantMic) }
+        return Prefs.instantMic
     }
 
     /// Click & drag on the pill sets the level of whatever it is showing.

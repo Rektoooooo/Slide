@@ -411,6 +411,11 @@ enum PanelLinks {
         open(pane: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
     }
 
+    /// System Settings' Menu Bar pane (Menu Bar Controls), or System Settings itself.
+    static func openMenuBarSettings() {
+        open(pane: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")
+    }
+
     private static func open(pane link: String) {
         if let url = URL(string: link), NSWorkspace.shared.open(url) {
             return

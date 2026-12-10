@@ -87,28 +87,14 @@ final class SoundPanelModel {
 
     func setHighStereo(_ on: Bool) {
         write(PrefKey.highStereo, on)
-        SlideController.shared.qualitySettingsChanged()
     }
 
-    /// Turning it on without Microphone permission asks for it first, and only switches on if it is granted. If it
-    /// was refused before, macOS won't ask again: System Settings opens at Microphone instead of the switch failing
-    /// silently.
+    /// See `SlideController.setInstantMic(_:)`: it asks for permission or sends the user to System Settings.
     func setInstantMic(_ on: Bool) {
-        guard on, !InstantMic.permissionGranted else {
-            write(PrefKey.instantMic, on)
-            SlideController.shared.qualitySettingsChanged()
-            return
-        }
-        guard !InstantMic.permissionRefused else {
-            PanelLinks.openMicrophonePrivacy()
-            return
-        }
         Task {
-            let granted = await InstantMic.requestPermission()
+            await SlideController.shared.setInstantMic(on)
             micPermissionGranted = InstantMic.permissionGranted
-            if granted { write(PrefKey.instantMic, true) }
             prefs.refresh()
-            SlideController.shared.qualitySettingsChanged()
         }
     }
 
