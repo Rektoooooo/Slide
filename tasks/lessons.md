@@ -130,6 +130,17 @@ in windows `CGWindowListCopyWindowInfo` doesn't list. So a window watcher sees n
 (`CenterHUD`, "system banner") and logs. Control Center's banners draw above window level 2500, so an app's window
 can't cover them. Details in HANDOFF.md.
 
+## Probe private routes in a real signed app, and read the framework's own debug log (2026-12-10)
+A command-line `swift -` probe got empty results that a signed app with a run loop also got, and IOBluetooth reported
+false errors. The real reasons were only in debug logs: missing entitlements, and a shim that deallocated its own
+channel. Stream them while the probe runs: `/usr/bin/log stream --level debug --predicate 'process == "<Probe>"'`,
+plus bluetoothd's log.
+**Rules:**
+- Delete the probe binary before each build, so a failed build can't run the previous probe (it did once, re-running
+  an audio-routing test).
+- Decode CoreAudio errors as four-char codes: `'!siz'` meant a wrong size, not "unreadable".
+- Don't run audio-routing tests in two sessions at once.
+
 ## Check a system estimate against the user's real state before relying on it (2026-12-01)
 The charging banner trusted IOKit's time to full, which stays -1 while a charge limit is set. So the user always saw
 "Calculating". My test Mac state happened to be "held at 80 %", and I never read the value while it was charging.

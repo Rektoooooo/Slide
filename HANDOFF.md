@@ -136,10 +136,22 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
   user's ears). It's the old NoiseBuddy route.
 - **The CoreBluetooth route is closed.** `CBController` / `CBDiscovery` `activateWithCompletion:` fails with
   `CBErrorDomain -71168` (missing entitlement).
-- **So AirPods modes have no route that works for a Developer ID app.** Listening Mode, Spatial Audio and Conversation
-  Awareness are all locked to Apple's own processes. The only option left is speaking the AirPods' own protocol (AAP)
-  over an L2CAP channel, the way LibrePods does on Linux and Android. That's experimental on macOS: it needs Bluetooth
-  permission, and bluetoothd already talks to the same device.
+- **The raw AirPods protocol (AAP over L2CAP PSM 0x1001) is a dead end too** (2026-12-10).
+  - **IOBluetooth:** `openL2CAPChannelSync/Async` reaches the AirPods (bluetoothd logs "Classic Channel connected …
+    result: 0x0"). But IOBluetooth's shim deallocates its own `IOBluetoothL2CAPChannel` right after the request, so
+    CoreBluetooth closes the fresh channel 1 ms later (reason 1818). The sync call also returns a false 0xe00002bc.
+  - **CoreBluetooth directly:** the channel stays open through `IOBluetoothDevice.classicPeer` (a `CBClassicPeer`),
+    `connectL2CAPCallback`, `openL2CAPChannel:` with PSM 0x1001, and the public `CBL2CAPChannel` streams.
+    - It sent LibrePods' handshake, features (`… 4D 00 FF …`), notification request (`… 0F 00 FF FF FE FF`) and
+      listening-mode commands (`04 00 04 00 09 00 0D 02|03 00 00 00`).
+    - **No byte came back in 12 s, and the AirPods ignored the mode commands**, tested twice and confirmed by ear.
+    - bluetoothd runs the protocol in-stack ("Stack.AAP … still have connection … cid=…") and holds the only session
+      the AirPods serve.
+- **Conclusion: AirPods Listening Mode, Spatial Audio and Conversation Awareness can't be read or set by a Developer ID
+  app on macOS 27.** Slide shows battery and audio quality and links to the AirPods settings instead.
+- **Side effect while probing:** the default output flipped between the AirPods and the speakers six times
+  (coreaudiod "Default output Route changed") while a probe opened and closed AAP channels and another session
+  switched outputs. Don't run audio-routing tests in parallel.
 - **High Stereo HFP:** BTAudioHALPlugin's property `'btfo'` (global scope) on both AirPods audio devices, input and output.
   - It's readable and settable, and its value is a CFDictionary `{kBluetoothAudioDevicePropertyFormat = 1}`. Read it as
     an `Unmanaged<CFTypeRef>` (8 bytes); a 4-byte read fails with `'!siz'`.
