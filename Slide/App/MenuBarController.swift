@@ -2,13 +2,17 @@ import AppKit
 import Observation
 import os
 
-/// The menu bar item: the live volume icon and the Settings / Pause / Quit menu. AppKit rather than SwiftUI's
-/// `MenuBarExtra`, whose `isInserted` didn't hide the item on macOS 27 (neither when changed nor at launch).
+/// The menu bar item: the live volume icon. A left click opens the Sound panel; a right click (or Control-click) shows
+/// the Settings / Pause / Quit menu. AppKit rather than SwiftUI's `MenuBarExtra`, whose `isInserted` didn't hide the
+/// item on macOS 27 (neither when changed nor at launch).
 @MainActor
 final class MenuBarController: NSObject, NSMenuDelegate {
     static let shared = MenuBarController()
 
     private var item: NSStatusItem?
+    /// The Sound panel the left click toggles.
+    let panel = PanelController()
+    private lazy var menu = makeMenu()
     private var pauseItem: NSMenuItem?
     private var settingObservation: NSKeyValueObservation?
     private var scrollMonitors: [Any] = []
@@ -107,10 +111,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             // No autosave name of our own: AppKit's default ("Item-0") is the one the system already remembers a
             // menu bar position for. A new name starts at the far left, which a full menu bar hides behind the notch.
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            item.menu = makeMenu()
+            if let button = item.button {
+                // No permanent menu: it would take the left click too. The right click attaches it for that click only.
+                button.target = self
+                button.action = #selector(statusItemClicked(_:))
+                button.sendAction(on: [.leftMouseDown, .rightMouseDown])
+                panel.anchor = button
+            }
             self.item = item
             render()
         } else if !show, let item {
+            panel.hide()
             NSStatusBar.system.removeStatusItem(item)
             self.item = nil
         }
@@ -136,6 +147,28 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             }
         }
         render()
+    }
+
+    // MARK: Clicks
+
+    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseDown || event?.modifierFlags.contains(.control) == true {
+            panel.hide()
+            showMenu(from: sender)
+        } else {
+            panel.toggle()
+        }
+    }
+
+    /// Attaches the menu for this click only, so the next left click opens the panel again.
+    private func showMenu(from button: NSStatusBarButton) {
+        item?.menu = menu
+        button.performClick(nil)
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        item?.menu = nil
     }
 
     private func makeMenu() -> NSMenu {

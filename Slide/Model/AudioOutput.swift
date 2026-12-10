@@ -120,6 +120,8 @@ struct DeviceInfo: Equatable, Sendable {
     var transport: UInt32?
     /// For reading the battery; nil for anything that isn't Bluetooth.
     var bluetoothAddress: String?
+    /// CoreAudio's device UID, so a switch the Sound panel asked for can be recognised when it lands.
+    var uid: String? = nil
 
     /// The banner's icon: the AirPods model, headphones, the laptop for its own speakers, a speaker otherwise.
     var symbol: String {

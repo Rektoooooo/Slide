@@ -91,6 +91,20 @@ enum BatteryReader {
         }.value
     }
 
+    /// Reads several devices with one `system_profiler` run. The keys are the addresses as passed in; devices that
+    /// report no battery are left out.
+    static func read(addresses: [String]) async -> [String: DeviceBattery] {
+        guard !addresses.isEmpty else { return [:] }
+        return await Task.detached(priority: .utility) {
+            guard let data = runSystemProfiler() else { return [:] }
+            var result: [String: DeviceBattery] = [:]
+            for address in addresses {
+                if let battery = DeviceBattery.parse(json: data, address: address) { result[address] = battery }
+            }
+            return result
+        }.value
+    }
+
     private static func runSystemProfiler() -> Data? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")

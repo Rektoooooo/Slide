@@ -130,15 +130,6 @@ in windows `CGWindowListCopyWindowInfo` doesn't list. So a window watcher sees n
 (`CenterHUD`, "system banner") and logs. Control Center's banners draw above window level 2500, so an app's window
 can't cover them. Details in HANDOFF.md.
 
-## Don't drive the UI while the user is using the Mac (2026-12-10)
-A parallel session opened and closed Slide's panel over and over (from a second, debug copy of Slide) for its open/close
-test. The user couldn't use the Mac.
-**Rule:**
-- Scripted clicks, panel cycles, relaunch loops and posted events take the screen from the user. Ask before running
-  them, keep them short, and never run them in two sessions at once.
-- Prefer checks that need no UI: unit tests, `footprint` on a running process, or one capture after asking.
-- Stop any second copy of the app when done.
-
 ## Probe private routes in a real signed app, and read the framework's own debug log (2026-12-10)
 A command-line `swift -` probe got empty results that a signed app with a run loop also got, and IOBluetooth reported
 false errors. The real reasons were only in debug logs: missing entitlements, and a shim that deallocated its own
@@ -160,3 +151,18 @@ held, on battery), and keep a fallback when the system figure is missing.
 Moving from Apple Development to Developer ID signing left eight old Slide entries in Privacy & Security; the
 switch looked on, but the new build wasn't trusted. `tccutil reset Accessibility dev.sebkucera.Slide` (with the
 user's OK) clears them, and the next grant sticks. Builds with the same Developer ID keep it.
+
+## Don't drive the UI on the owner's working Mac: UI tests run on the M1 (2026-12-10, HARD rule)
+Testing the Sound panel, a session posted synthetic clicks in loops from a second, debug copy of Slide: well over 100
+open/close cycles for `footprint`, plus menu and Esc checks. Every opening makes the panel key, so the owner couldn't
+use the Mac while it ran. One Esc reached the frontmost app because the panel it was meant for wasn't open.
+**Rules:**
+- **Where tests run:**
+  - On the M1 (`ssh m1`, `~/.claude/m1-server.md`), never on the owner's working Mac: e2e tests and anything that moves
+    the cursor or shows UI (synthetic events, `--open-panel`, `--cycle-panel`, captures of a test build). That includes
+    `xcodebuild test`, because the tests launch Slide itself as their host app.
+  - On the owner's Mac: only builds and code review.
+  - A check that needs this Mac's hardware (its AirPods, its notch) needs the owner's OK first, as one short step.
+- Send a key only after checking that its target window is open.
+- Don't switch audio outputs while another session may be using the same device.
+- Stop any second copy of the app when done.

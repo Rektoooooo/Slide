@@ -30,7 +30,8 @@ final class VolumeController {
         guard deviceID != kAudioObjectUnknown else { return nil }
         let isBluetooth = identity.transport == AudioOutput.Transport.bluetooth || identity.transport == AudioOutput.Transport.bluetoothLE
         return DeviceInfo(name: identity.name ?? "Output", output: currentOutput(), transport: identity.transport,
-                          bluetoothAddress: isBluetooth ? DeviceBattery.bluetoothAddress(fromDeviceUID: identity.uid) : nil)
+                          bluetoothAddress: isBluetooth ? DeviceBattery.bluetoothAddress(fromDeviceUID: identity.uid) : nil,
+                          uid: identity.uid)
     }
 
     private var deviceID = AudioObjectID(kAudioObjectUnknown)
