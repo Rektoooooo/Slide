@@ -141,6 +141,17 @@ plus bluetoothd's log.
 - Decode CoreAudio errors as four-char codes: `'!siz'` meant a wrong size, not "unreadable".
 - Don't run audio-routing tests in two sessions at once.
 
+## A new privacy-gated API needs its hardened-runtime entitlement (2026-12-10)
+Instant mic called `AVCaptureDevice.requestAccess(for: .audio)`. Slide runs with the hardened runtime and had no
+entitlements, so macOS refused at once without showing the prompt, and the switch silently flipped back. Unit tests
+and an ad-hoc build couldn't catch it; only the signed build on real hardware did.
+**Rules:**
+- When code first uses the microphone, camera, location, contacts and so on, add the matching hardened-runtime
+  entitlement (`com.apple.security.device.audio-input`, `…device.camera`, …) and the usage string in the same change.
+  Check it with `codesign -d --entitlements - <app>`.
+- A permission request that comes back refused must say so, or open the right Privacy & Security page. Never fail
+  silently.
+
 ## Check a system estimate against the user's real state before relying on it (2026-12-01)
 The charging banner trusted IOKit's time to full, which stays -1 while a charge limit is set. So the user always saw
 "Calculating". My test Mac state happened to be "held at 80 %", and I never read the value while it was charging.

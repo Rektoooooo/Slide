@@ -166,6 +166,15 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
   - **It only takes while the output is idle.** Set to 1 while audio plays, it reads 1 at first, then the driver drops
     it back to 0 within seconds. So engage when `DeviceIsRunningSomewhere` on the output is 0, or pause playback first.
   - **Treat nominal rates as stale** for a moment after a change; re-read them after the next property notification.
+- **Slide's engine, tested on real AirPods Pro 3 (2026-12-10, build 5545863):**
+  - Turning on High-quality mic mode while idle: mode 1, output 48 kHz stereo, AirPods mic 48 kHz (24 kHz before).
+  - With Instant mic on and music playing, the mic is open and the output stays 48 kHz stereo.
+  - Quitting Slide (a real quit, not `pkill`) puts the mode back to 0 and the mic to 24 kHz. Launching Slide again
+    switches it back on.
+  - The macOS mic indicator (in the notch island on macOS 27) shows all the time while Instant mic is on. That's
+    the system's privacy indicator; no app can hide it.
+  - Instant mic needs the `com.apple.security.device.audio-input` entitlement (hardened runtime). Without it, macOS
+    refused without asking and the switch flipped back.
 
 ## Battery time estimates
 - **IOKit's power-source API:** while a charge limit is set, its `Time to Full Charge` stays `-1`, and `pmset` says
