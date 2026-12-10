@@ -6,7 +6,8 @@ import SwiftUI
 // Design rules (kept in one place so the sections stay consistent):
 //   - 8 pt grid; 14 pt side inset like Apple's Control Center menus.
 //   - Dividers only between groups.
-//   - One radius scale: 22 panel, 12 tiles, 8 row highlights, 6 icons.
+//   - One radius scale: 22 panel, 8 row highlights, 6 icons; buttons are capsules.
+//   - Buttons act, switches set: a live action is a capsule button, a Slide setting is a switch row.
 //   - 13 pt body, 13 pt semibold grey section titles, 11 pt captions.
 //   - No `.numericText` transitions: they leaked ~1.3 MB per change in the pill.
 
@@ -14,7 +15,6 @@ enum PanelMetrics {
     static let grid: CGFloat = 8
     static let inset: CGFloat = 14
     static let corner: CGFloat = 22
-    static let tileCorner: CGFloat = 12
     static let rowCorner: CGFloat = 8
     static let iconCorner: CGFloat = 6
     static let sectionSpacing: CGFloat = 16
@@ -32,6 +32,10 @@ enum PanelPalette {
     /// The volume slider: Control Center's white fill and knob, with a dark glyph that stays readable on both.
     static let sliderFill = Color.white
     static let sliderGlyph = Color(white: 0.32)
+    /// A lit (on) action button: Control Center's white platter with dark text, in both appearances.
+    static let lit = Color.white
+    static let litHover = Color(white: 0.90)
+    static let litText = Color(white: 0.11)
 }
 
 // MARK: - Dim layer
@@ -138,10 +142,10 @@ struct PanelPillButton: View {
     }
 }
 
-/// A row with a title, a one-line caption and a compact switch at the end.
+/// A row with a title, an optional caption and a compact switch at the end.
 struct PanelSwitchRow: View {
     var title: String
-    var caption: String
+    var caption: String?
     @Binding var isOn: Bool
     var enabled = true
 
@@ -150,10 +154,12 @@ struct PanelSwitchRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.system(size: 13))
-                Text(caption)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let caption {
+                    Text(caption)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 4)
             Toggle(title, isOn: $isOn)
@@ -168,7 +174,7 @@ struct PanelSwitchRow: View {
     }
 }
 
-/// Plain button whose label dims slightly while pressed, for platter tiles.
+/// Plain button whose label dims slightly while pressed, for platter buttons.
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -178,50 +184,58 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
-/// A Control Center-style tile: glyph over label, accent fill when selected.
-struct ModeTile: View {
+/// A capsule button for a live action ("Mute", "Pause Slide"): glyph beside label on a platter. While `active` it is
+/// lit like a Control Center control: a white platter, dark text and the glyph in `tint`.
+struct PanelActionButton: View {
     var title: String
     var symbol: String
-    var selected: Bool
-    var busy = false
+    var active = false
+    var tint = PanelPalette.red
+    var enabled = true
+    /// What VoiceOver reads; the title may change with the state ("Paused"), this doesn't.
+    var label: String
     var action: () -> Void
     @State private var hovering = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 7) {
-                ZStack {
-                    if busy {
-                        ProgressView().controlSize(.mini).tint(.white)
-                    } else {
-                        Image(systemName: symbol)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(selected ? Color.white : Color.primary)
-                    }
-                }
-                .frame(height: 16)
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(active ? AnyShapeStyle(tint) : AnyShapeStyle(.primary))
                 Text(title)
-                    .font(.system(size: 11, weight: selected ? .semibold : .medium))
-                    .foregroundStyle(selected ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(active ? AnyShapeStyle(PanelPalette.litText) : AnyShapeStyle(.primary))
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(selected ? AnyShapeStyle(Color.accentColor)
-                                 : AnyShapeStyle(hovering ? PanelPalette.hover : PanelPalette.platter),
-                        in: RoundedRectangle(cornerRadius: PanelMetrics.tileCorner, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: PanelMetrics.tileCorner, style: .continuous))
+            .frame(height: 28)
+            .background {
+                Capsule()
+                    .fill(fill)
+                    .shadow(color: .black.opacity(active && scheme == .light ? 0.14 : 0), radius: 1.5, y: 0.5)
+            }
+            .contentShape(Capsule())
         }
         .buttonStyle(PressableStyle())
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
         .onHover { hovering = $0 }
-        .animation(.snappy(duration: 0.2), value: selected)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .animation(.snappy(duration: 0.2), value: active)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private var fill: Color {
+        if active { return hovering ? PanelPalette.litHover : PanelPalette.lit }
+        return hovering ? PanelPalette.hover : PanelPalette.platter
     }
 }
 
-/// A quiet capsule switch with a sliding thumb, for choices inside the panel, instead of the blue system segmented
-/// control, which shouts louder than what it switches.
+/// A capsule switch with a sliding thumb, for a choice inside the panel, instead of the blue system segmented control,
+/// which shouts louder than what it switches. It spans the width it is given; the thumb is lit like an action button
+/// that is on, so the current choice reads at a glance.
 struct CapsuleSwitch<Option: Hashable>: View {
     var options: [Option]
     @Binding var selection: Option
@@ -231,34 +245,78 @@ struct CapsuleSwitch<Option: Hashable>: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        HStack(spacing: 0) {
+        SegmentLayout {
             ForEach(options, id: \.self) { option in
                 let selected = selection == option
-                Button {
+                CapsuleSegment(title: title(option), selected: selected) {
                     withAnimation(.snappy(duration: 0.28)) { selection = option }
-                } label: {
-                    Text(title(option))
-                        .font(.system(size: 11, weight: selected ? .semibold : .medium))
-                        .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background {
-                            if selected {
-                                Capsule()
-                                    .fill(scheme == .dark ? Color.white.opacity(0.18) : Color.white)
-                                    .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.12), radius: 1.5, y: 0.5)
-                                    .matchedGeometryEffect(id: "thumb", in: thumb)
-                            }
-                        }
-                        .contentShape(Capsule())
+                } thumb: {
+                    Capsule()
+                        .fill(PanelPalette.lit)
+                        .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.14), radius: 1.5, y: 0.5)
+                        .matchedGeometryEffect(id: "thumb", in: thumb)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(2)
         .background(Capsule().fill(PanelPalette.track))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
+    }
+}
+
+private struct CapsuleSegment<Thumb: View>: View {
+    var title: String
+    var selected: Bool
+    var action: () -> Void
+    @ViewBuilder var thumb: Thumb
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(selected ? AnyShapeStyle(PanelPalette.litText) : AnyShapeStyle(.primary))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity)
+                .frame(height: 24)
+                .background {
+                    if selected {
+                        thumb
+                    } else if hovering {
+                        Capsule().fill(PanelPalette.hover)
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressableStyle())
+        .onHover { hovering = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Lays segments out in a row that fills the offered width: each gets its own width plus an equal share of what is
+/// left, so a long title ("Noise Cancellation") isn't squeezed by short ones. Too little room shrinks all in proportion.
+private struct SegmentLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        let width = ideal.reduce(0) { $0 + $1.width }
+        let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        return CGSize(width: offered ?? width, height: ideal.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let total = ideal.reduce(0, +)
+        let spare = bounds.width - total
+        var x = bounds.minX
+        for (subview, natural) in zip(subviews, ideal) {
+            let width = spare >= 0 ? natural + spare / CGFloat(subviews.count) : natural * bounds.width / max(total, 1)
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width
+        }
     }
 }

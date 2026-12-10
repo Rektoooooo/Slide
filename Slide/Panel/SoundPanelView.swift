@@ -343,28 +343,32 @@ struct MeterBar: View {
 
 // MARK: - Quick actions
 
+/// Two kinds of control, kept apart: capsule buttons for the live actions (mute the output, pause Slide), and switch
+/// rows for what Slide shows. A lit "Charging" button would read as "the Mac is charging".
 struct QuickActionsSection: View {
     let model: SoundPanelModel
 
     var body: some View {
         let prefs = model.prefs
-        HStack(spacing: PanelMetrics.grid) {
-            ModeTile(title: "Mute", symbol: "speaker.slash.fill", selected: model.status.muted) { model.toggleOutputMute() }
-                .disabled(!model.volumeSettable)
-                .opacity(model.volumeSettable ? 1 : 0.45)
-            ModeTile(title: "Caps Lock", symbol: "capslock.fill", selected: prefs.capsLockPill) {
-                model.setCapsLockPill(!prefs.capsLockPill)
-            }
-            if model.hasBattery {
-                ModeTile(title: "Charging", symbol: "bolt.fill", selected: prefs.powerBanner) {
-                    model.setPowerBanner(!prefs.powerBanner)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: PanelMetrics.grid) {
+                PanelActionButton(title: model.status.muted ? "Muted" : "Mute", symbol: "speaker.slash.fill",
+                                  active: model.status.muted, tint: PanelPalette.red, enabled: model.volumeSettable,
+                                  label: "Mute") { model.toggleOutputMute() }
+                PanelActionButton(title: prefs.paused ? "Paused" : "Pause Slide", symbol: "pause.fill",
+                                  active: prefs.paused, tint: PanelPalette.orange, label: "Pause Slide") {
+                    model.setPaused(!prefs.paused)
                 }
             }
-            ModeTile(title: prefs.paused ? "Paused" : "Pause", symbol: "pause.fill", selected: prefs.paused) {
-                model.setPaused(!prefs.paused)
+            .padding(.horizontal, PanelMetrics.inset)
+            .padding(.bottom, 6)
+            PanelSwitchRow(title: "Show Caps Lock pill",
+                           isOn: Binding(get: { prefs.capsLockPill }, set: { model.setCapsLockPill($0) }))
+            if model.hasBattery {
+                PanelSwitchRow(title: "Show charging banner",
+                               isOn: Binding(get: { prefs.powerBanner }, set: { model.setPowerBanner($0) }))
             }
         }
-        .padding(.horizontal, PanelMetrics.inset)
     }
 }
 
