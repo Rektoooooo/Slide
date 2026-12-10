@@ -5,7 +5,10 @@ import Observation
 /// came from (keys, Control Center, other apps, dragging the pill).
 @MainActor @Observable
 final class VolumeStatus {
+    /// Quantized to the icon's volume steps.
     private(set) var level = 0.0
+    /// Unquantized, for the Sound panel's slider (the icon doesn't read it, so it isn't redrawn for it).
+    private(set) var exactLevel = 0.0
     private(set) var muted = false
     /// The default microphone, for the Indicators settings and the menu bar's muted-mic mark.
     private(set) var mic: MicState?
@@ -15,6 +18,8 @@ final class VolumeStatus {
     }
 
     func update(level: Double, muted: Bool) {
+        let exact = Level.clamp(level)
+        if exact != exactLevel { exactLevel = exact }
         // Only on a visible change, so the menu bar isn't redrawn for nothing.
         let level = MenuBarIcon.quantize(level)
         if level != self.level { self.level = level }

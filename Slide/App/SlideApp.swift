@@ -46,6 +46,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 SlideController.shared.previewPower(pluggedIn: pluggedIn)
             }
         }
+        startPanelTestingAids(args)
+    }
+
+    /// Testing aids for the Sound panel. `--open-panel` opens it once after launch (`--open-panel light` or `dark`
+    /// forces the app's appearance), `--keep-panel-open` stops focus changes and outside clicks from closing it, and
+    /// `--cycle-panel N` opens and closes it N times (for `footprint`).
+    private func startPanelTestingAids(_ args: [String]) {
+        let panel = MenuBarController.shared.panel
+        panel.keepOpen = args.contains("--keep-panel-open")
+        if let index = args.firstIndex(of: "--open-panel") {
+            let appearances: [String: NSAppearance.Name] = ["light": .aqua, "dark": .darkAqua]
+            if args.indices.contains(index + 1), let name = appearances[args[index + 1]] {
+                NSApp.appearance = NSAppearance(named: name)
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                panel.show()
+            }
+        }
+        if let index = args.firstIndex(of: "--cycle-panel"), args.indices.contains(index + 1), let cycles = Int(args[index + 1]) {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                for _ in 0..<(cycles * 2) {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    panel.toggle()
+                }
+            }
+        }
     }
 
     /// Launching Slide again while it runs (Spotlight, Finder) opens Settings, or the welcome window until that's

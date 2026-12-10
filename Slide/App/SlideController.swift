@@ -22,6 +22,9 @@ final class SlideController {
     private var lowBattery = LowBatteryTracker()
     /// The end the current scroll gesture already pushed against, so it bumps once.
     private var scrollEndReached: Direction?
+    /// Volume and output changes made in the Sound panel, which shows them itself: no pill or banner for those.
+    private var panelChanges = PanelChangeGuard()
+    private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     /// The volume for the menu bar icon.
     let status = VolumeStatus()
@@ -37,16 +40,18 @@ final class SlideController {
             guard let self else { return }
             status.update(level: state.level, muted: state.muted)
             // While paused, macOS shows its own pop-up for the change; the menu bar icon still follows.
-            guard !Prefs.paused else { return }
+            guard !Prefs.paused, !panelChanges.quietsVolume(at: Self.now) else { return }
             hud.present(kind: .volume, level: state.level, muted: state.muted, output: state.output)
         }
         volume.onDeviceChange = { [weak self] device, state in
             guard let self else { return }
             status.update(level: state.level, muted: state.muted)
-            if BannerRule.shouldShow(enabled: Prefs.deviceBanner, onSpeakers: Prefs.bannerOnSpeakers,
-                                     paused: Prefs.paused, output: device.output) {
+            // A switch made in the Sound panel is shown there already: no banner, no pill.
+            let fromPanel = panelChanges.takeOutput(uid: device.uid, at: Self.now)
+            if !fromPanel, BannerRule.shouldShow(enabled: Prefs.deviceBanner, onSpeakers: Prefs.bannerOnSpeakers,
+                                                 paused: Prefs.paused, output: device.output) {
                 showBanner(for: device, state: state)
-            } else if !Prefs.paused {
+            } else if !fromPanel, !Prefs.paused {
                 hud.present(kind: .volume, level: state.level, muted: state.muted, output: state.output)
             }
             monitorBattery(of: device)
@@ -308,6 +313,22 @@ final class SlideController {
         let arrived = old != new && (new <= 0 || new >= 1)
         guard Prefs.haptics, arrived || hit != nil else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+    }
+
+    /// The Sound panel's slider: like dragging the pill, without showing it.
+    func setVolumeFromPanel(_ level: Double) {
+        guard volume.canControl, let state = volume.readState() else { return }
+        let level = Level.clamp(level)
+        panelChanges.volumeSet(at: Self.now)
+        bumpIfAtEnd(from: state.level, to: level, hit: nil)
+        volume.setLevel(level)
+        if state.muted && level > 0 { volume.setMuted(false) }
+        status.update(level: level, muted: state.muted && level == 0)
+    }
+
+    /// The Sound panel is about to make the output with this UID the default: no banner when it lands.
+    func panelWillSwitchOutput(to uid: String) {
+        panelChanges.outputRequested(uid: uid, at: Self.now)
     }
 
     /// Click & drag on the pill sets the level of whatever it is showing.

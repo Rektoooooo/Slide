@@ -140,3 +140,12 @@ held, on battery), and keep a fallback when the system figure is missing.
 Moving from Apple Development to Developer ID signing left eight old Slide entries in Privacy & Security; the
 switch looked on, but the new build wasn't trusted. `tccutil reset Accessibility dev.sebkucera.Slide` (with the
 user's OK) clears them, and the next grant sticks. Builds with the same Developer ID keep it.
+
+## Don't drive the UI on the owner's working Mac (2026-12-10)
+Testing the Sound panel, I posted synthetic clicks in loops (well over 100 open/close cycles for `footprint`, plus
+menu and Esc checks). Every opening makes the panel key, so the owner couldn't use the Mac while it ran. One Esc
+reached the frontmost app because the panel it was meant for wasn't open.
+**Rule:** e2e tests and anything that moves the cursor or shows UI (synthetic events, `--open-panel`,
+`--cycle-panel`, captures of a test build) run on the separate test Mac, never on the owner's working Mac. There,
+only builds, unit tests and code review. Send a key only after checking that its target window is open. Don't switch
+audio outputs while another session may be using the same device.
