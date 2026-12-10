@@ -151,6 +151,7 @@ struct OutputSection: View {
                           badge: model.badge(for: device)) {
                     model.select(device)
                 }
+                if device.uid == devices.defaultUID { CallQualityRow(model: model, device: device) }
             }
         }
         // Re-read when a Bluetooth output comes or goes; cancelled with the panel's views.
@@ -266,6 +267,7 @@ struct AirPodsSection: View {
             if model.highStereo.outputSupportsHighStereo {
                 PanelSwitchRow(title: "High-quality mic mode", caption: model.highStereo.status.panelCaption,
                                isOn: Binding(get: { prefs.highStereo }, set: { model.setHighStereo($0) }))
+                PauseBrieflyRow(model: model)
                 PanelSwitchRow(title: "Instant mic",
                                caption: "Keeps the AirPods mic ready, so calls start at once. Shows the mic indicator.",
                                isOn: Binding(get: { prefs.instantMic }, set: { model.setInstantMic($0) }),
