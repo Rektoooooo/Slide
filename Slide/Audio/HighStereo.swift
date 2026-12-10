@@ -11,7 +11,8 @@ import IOKit
 ///   after ~1.5 s to confirm. A driver that drops it again is not retried until the output goes idle or busy again.
 /// - Slide never writes while Airband (`codes.kaeden.airband`) runs, and doesn't try while a Bluetooth keyboard or
 ///   mouse is connected (it blocks the mode).
-/// - It releases (writes 0) only when Slide itself engaged it. A mode that was already on is left alone.
+/// - It releases (writes 0) only a mode it owns: one it switched on, or one it found on while the setting is on (left
+///   by a copy that crashed or was killed rather than quit). A mode found on while the setting is off is left alone.
 ///
 /// `SlideController` owns it. Call `start()` to begin and `stop()` to end (also on app quit). It follows the four
 /// preferences itself, whoever writes them (`observePreferences`).
@@ -40,7 +41,8 @@ final class HighStereo {
     @ObservationIgnored private var airbandRunning = false
 
     // Ownership and retry state.
-    /// Slide switched the mode on (it was off before), so Slide switches it off.
+    /// Slide owns the mode (it switched it on, or took it over: `QualityPolicy.adoptsExistingMode`), so Slide switches
+    /// it off.
     @ObservationIgnored private var engagedBySlide = false
     @ObservationIgnored private var engagedDevice = AudioObjectID(kAudioObjectUnknown)
     /// A write is waiting for its re-read.
@@ -147,6 +149,10 @@ final class HighStereo {
             bluetoothHIDConnected: enabled && capable && Self.bluetoothHIDConnected(),
             instantMicEnabled: Prefs.instantMic)
 
+        if !engagedBySlide, QualityPolicy.adoptsExistingMode(inputs) {
+            engagedBySlide = true
+            engagedDevice = outputID
+        }
         let outcome = QualityPolicy.decide(inputs)
         var newStatus = outcome.status
         switch outcome.decision {

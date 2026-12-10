@@ -59,6 +59,23 @@ struct QualityPolicyTests {
         #expect(result.status == .off)
     }
 
+    // MARK: Ownership
+
+    /// After a reinstall the mode is still on from the killed copy: the new copy must own it, or the switch can't turn
+    /// it off.
+    @Test func adoptsAModeFoundOnWhileEnabled() {
+        #expect(QualityPolicy.adoptsExistingMode(inputs { $0.currentlyOn = true }))
+        #expect(QualityPolicy.adoptsExistingMode(inputs { $0.currentlyOn = true; $0.outputRunning = true }))
+    }
+
+    @Test func leavesOtherModesAlone() {
+        #expect(!QualityPolicy.adoptsExistingMode(inputs { $0.currentlyOn = true; $0.enabled = false }))
+        #expect(!QualityPolicy.adoptsExistingMode(inputs { $0.currentlyOn = true; $0.airbandRunning = true }))
+        #expect(!QualityPolicy.adoptsExistingMode(inputs { $0.currentlyOn = true; $0.outputIsBluetoothWithHighStereo = false }))
+        #expect(!QualityPolicy.adoptsExistingMode(inputs { $0.currentlyOn = false }))
+        #expect(!QualityPolicy.adoptsExistingMode(inputs { $0.currentlyOn = nil }))
+    }
+
     @Test func disabledAndOffDoesNothing() {
         let result = decide { $0.enabled = false }
         #expect(result.decision == .nothing)

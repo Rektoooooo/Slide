@@ -25,7 +25,7 @@ struct QualityInputs: Equatable, Sendable {
 enum QualityDecision: Equatable, Sendable {
     /// Write `'btfo'` = 1.
     case engage
-    /// Write `'btfo'` = 0 (the controller only does it when Slide switched the mode on).
+    /// Write `'btfo'` = 0 (the controller only does it when Slide owns the mode; see `adoptsExistingMode`).
     case release
     /// No write.
     case nothing
@@ -74,6 +74,14 @@ enum QualityPolicy {
         if on { return (.nothing, .on) }
         if i.outputRunning { return (.nothing, .waitingForPlaybackToStop) }
         return (.engage, .on)
+    }
+
+    /// Slide takes over a mode it finds on while the setting is on, so that switching the setting off, or quitting,
+    /// switches it off. That's the state after a reinstall or a crash: the copy that switched the mode on was killed
+    /// rather than quit, so it never gave it back, and the new copy didn't see it being switched on. Never while Airband
+    /// runs (it owns the property then), and never with the setting off: a mode someone else switched on is left alone.
+    static func adoptsExistingMode(_ i: QualityInputs) -> Bool {
+        i.enabled && i.outputIsBluetoothWithHighStereo && i.currentlyOn == true && !i.airbandRunning
     }
 
     /// The silent microphone stream may run only while High Stereo is confirmed on (reading 1), the option is on,
