@@ -42,7 +42,13 @@ targets:
         NSHumanReadableCopyright: "© 2026 Sebastián Kučera"
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSMicrophoneUsageDescription: "Slide keeps a silent stream open on your AirPods microphone so calls and dictation start instantly in High Stereo mode. Nothing is recorded."
+        NSMicrophoneUsageDescription: "Slide keeps a silent stream open on your AirPods microphone so calls and dictation start instantly in High Stereo mode, and shows your microphone's level in its Sound panel. Nothing is recorded."
+    entitlements:
+      path: Slide/Slide.entitlements
+      properties:
+        # The hardened runtime refuses the microphone without this, and macOS doesn't even ask (Instant mic, the
+        # Sound panel's level meter).
+        com.apple.security.device.audio-input: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.sebkucera.Slide

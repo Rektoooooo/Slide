@@ -27,6 +27,6 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Sebastián Kučera</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Slide keeps a silent stream open on your AirPods microphone so calls and dictation start instantly in High Stereo mode. Nothing is recorded.</string>
+	<string>Slide keeps a silent stream open on your AirPods microphone so calls and dictation start instantly in High Stereo mode, and shows your microphone's level in its Sound panel. Nothing is recorded.</string>
 </dict>
 </plist>

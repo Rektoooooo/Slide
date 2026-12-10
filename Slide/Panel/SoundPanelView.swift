@@ -406,6 +406,11 @@ enum PanelLinks {
         open(pane: "x-apple.systempreferences:com.apple.BluetoothSettings")
     }
 
+    /// Privacy & Security › Microphone, where Slide's access is turned back on after a refusal.
+    static func openMicrophonePrivacy() {
+        open(pane: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+    }
+
     private static func open(pane link: String) {
         if let url = URL(string: link), NSWorkspace.shared.open(url) {
             return

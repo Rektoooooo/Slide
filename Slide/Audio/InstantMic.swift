@@ -15,6 +15,12 @@ final class InstantMic {
 
     static var permissionGranted: Bool { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
 
+    /// Refused earlier (or by a profile): macOS won't ask again, only System Settings can turn it on.
+    static var permissionRefused: Bool {
+        let status = AVCaptureDevice.authorizationStatus(for: .audio)
+        return status == .denied || status == .restricted
+    }
+
     /// Asks for Microphone permission. Call it only when the user turns the option on.
     static func requestPermission() async -> Bool {
         await AVCaptureDevice.requestAccess(for: .audio)
