@@ -10,11 +10,18 @@ final class VolumeStatus {
     /// Unquantized, for the Sound panel's slider (the icon doesn't read it, so it isn't redrawn for it).
     private(set) var exactLevel = 0.0
     private(set) var muted = false
+    /// The built-in display's brightness, for the Sound panel's slider; the icon doesn't read it.
+    private(set) var brightness = 0.0
     /// The default microphone, for the Indicators settings and the menu bar's muted-mic mark.
     private(set) var mic: MicState?
 
     func updateMic(_ state: MicState?) {
         if state != mic { mic = state }
+    }
+
+    func updateBrightness(_ level: Double) {
+        let level = Level.clamp(level)
+        if level != brightness { brightness = level }
     }
 
     func update(level: Double, muted: Bool) {

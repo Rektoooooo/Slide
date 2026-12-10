@@ -111,6 +111,63 @@ struct MenuRow<Content: View>: View {
     }
 }
 
+/// A small capsule button for a section's trailing corner ("Mute"); filled red while `active`.
+struct PanelPillButton: View {
+    var title: String
+    var active = false
+    var enabled = true
+    var action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(active ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background(active ? AnyShapeStyle(PanelPalette.red) : AnyShapeStyle(hovering ? PanelPalette.hover : PanelPalette.platter),
+                            in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
+        .onHover { hovering = $0 }
+        .animation(.snappy(duration: 0.2), value: active)
+    }
+}
+
+/// A row with a title, a one-line caption and a compact switch at the end.
+struct PanelSwitchRow: View {
+    var title: String
+    var caption: String
+    @Binding var isOn: Bool
+    var enabled = true
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.system(size: 13))
+                Text(caption)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            Toggle(title, isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+        }
+        .padding(.horizontal, PanelMetrics.inset)
+        .padding(.vertical, 5)
+        .opacity(enabled ? 1 : 0.45)
+        .disabled(!enabled)
+    }
+}
+
 /// Plain button whose label dims slightly while pressed, for platter tiles.
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

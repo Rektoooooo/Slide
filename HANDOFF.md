@@ -196,8 +196,12 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - Release: once tested, run `Scripts/release.sh` (notarized zip + DMG), then create a GitHub release.
 - **Sound panel: no AirPlay targets yet** (checked 2026-12-10 on the M1, which sees an AirPlay TV). Apple's Sound
   menu and System Settings list AirPlay speakers and TVs, but CoreAudio has no device for one until it's selected, so
-  the panel's list (built from CoreAudio) leaves them out. Listing them needs AirPlay route discovery: try the public
-  `AVRouteDetector` / `AVRoutePickerView` first (private `AVOutputContext` saw no devices in the AirPods probes).
+  the panel's list (built from CoreAudio) leaves them out. Research (2026-12-10): no public API both lists targets by
+  name and makes one the system output. `AVRouteDetector` only says whether routes exist. Bonjour (`_airplay._tcp`)
+  could list names but not select them, and costs a Local Network prompt. `AVRoutePickerView` with `player = nil` is
+  the only public picker. Whether it switches system audio is untested; one forum report (FB13521393) says it doesn't.
+  A probe app for it is built on the M1 (`~/remote-work/airplay-probe`) but not run: it needs the owner to click the
+  TV over Screen Sharing.
 - **The panel's checks run on the M1** (see CLAUDE.md). Its lid is closed, so its speakers stay hardware-muted and the
   panel shows "Muted" there: that's correct, not a bug.
 

@@ -70,6 +70,7 @@ enum AudioOutput: Equatable, Sendable {
         static let builtIn: UInt32 = 0x626C_746E // 'bltn'
         static let bluetooth: UInt32 = 0x626C_7565 // 'blue'
         static let bluetoothLE: UInt32 = 0x626C_6561 // 'blea'
+        static let usb: UInt32 = 0x7573_6220 // 'usb '
     }
 
     /// The built-in output's data source when something is plugged into the headphone jack ('hdpn').

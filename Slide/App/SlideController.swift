@@ -29,6 +29,9 @@ final class SlideController {
     /// The volume for the menu bar icon.
     let status = VolumeStatus()
 
+    /// Keeps AirPods in High Stereo; the Sound panel shows its status and rate.
+    let highStereo = HighStereo()
+
     /// Starts everything; `promptForAccess` shows the system Accessibility prompt if access is missing (the welcome
     /// window asks instead when it shows).
     func start(promptForAccess: Bool) {
@@ -59,6 +62,7 @@ final class SlideController {
         volume.start()
         monitorBattery(of: volume.currentDevice)
         if let state = volume.readState() { status.update(level: state.level, muted: state.muted) }
+        refreshBrightness()
 
         hud.model.onDrag = { [weak self] fraction in self?.dragged(to: fraction) }
         tap.handler = { [weak self] event, flags in self?.handle(event, flags: flags) ?? false }
@@ -69,6 +73,8 @@ final class SlideController {
             status.updateMic(state)
             hud.presentStatus(StatusState(kind: .microphone, isActive: state.muted))
         }
+        // Another microphone became the default: the panel and the menu bar follow its mute state.
+        mic.onDeviceChange = { [weak self] state in self?.status.updateMic(state) }
         mic.start()
         status.updateMic(mic.state)
         micHotKey.onPress = { [weak self] in self?.toggleMic() }
@@ -93,6 +99,9 @@ final class SlideController {
         power.onUpdate = { [weak self] state in self?.hud.updatePower(state) }
         power.start()
 
+        // High Stereo: cheap while the setting is off, it only writes when `Prefs.highStereo` is on.
+        highStereo.start()
+
         // Create the tap only once Accessibility is granted; before that the system refuses it.
         Task { @MainActor [tap] in
             await AccessibilityMonitor.shared.waitUntilTrusted(prompt: promptForAccess)
@@ -110,6 +119,14 @@ final class SlideController {
         guard let state = mic.toggle() else { return }
         status.updateMic(state)
         hud.presentStatus(StatusState(kind: .microphone, isActive: state.muted))
+    }
+
+    /// The Sound panel's microphone button: like `toggleMic()` without the pill. A microphone that can't be muted
+    /// stays as it is (the panel disables the button for it).
+    func toggleMicFromPanel() {
+        guard let current = mic.state, current.strategy != .unsupported, let state = mic.toggle() else { return }
+        // The toggle recorded the new state itself, so the mute listener doesn't report it as an outside change.
+        status.updateMic(state)
     }
 
     /// Shows a status pill as it would look, for the Indicators settings.
@@ -269,6 +286,7 @@ final class SlideController {
         let hit = RubberBand.triggers(level: current, direction: direction) ? direction : nil
         let level = Level.step(current, direction, fine: fine)
         brightness.setLevel(level)
+        status.updateBrightness(level)
         bumpIfAtEnd(from: current, to: level, hit: hit)
         hud.present(kind: .brightness, level: level, muted: false, output: .speakers, hit: hit)
     }
@@ -331,6 +349,35 @@ final class SlideController {
         panelChanges.outputRequested(uid: uid, at: Self.now)
     }
 
+    /// The Sound panel's Mute tile: the output's mute, without the pill.
+    func toggleOutputMuteFromPanel() {
+        guard volume.canControl, let state = volume.readState() else { return }
+        panelChanges.volumeSet(at: Self.now)
+        volume.setMuted(!state.muted)
+        status.update(level: state.level, muted: !state.muted)
+    }
+
+    /// Whether the built-in display's brightness can be set (a lid-closed or desktop Mac: no).
+    var brightnessAvailable: Bool { brightness.isAvailable }
+
+    /// Reads the brightness fresh into `status`, for the panel's slider.
+    func refreshBrightness() {
+        if let level = brightness.level() { status.updateBrightness(level) }
+    }
+
+    /// The Sound panel's brightness slider: like dragging the brightness pill, without showing it.
+    func setBrightnessFromPanel(_ level: Double) {
+        let level = Level.clamp(level)
+        if let current = brightness.level() { bumpIfAtEnd(from: current, to: level, hit: nil) }
+        brightness.setLevel(level)
+        status.updateBrightness(level)
+    }
+
+    /// A Sound panel setting that High Stereo reads changed (`highStereo` or `instantMic`).
+    func qualitySettingsChanged() {
+        highStereo.settingsChanged()
+    }
+
     /// Click & drag on the pill sets the level of whatever it is showing.
     private func dragged(to fraction: Double) {
         switch hud.model.pill.kind {
@@ -345,6 +392,7 @@ final class SlideController {
         case .brightness:
             if let current = brightness.level() { bumpIfAtEnd(from: current, to: fraction, hit: nil) }
             brightness.setLevel(fraction)
+            status.updateBrightness(fraction)
             hud.present(kind: .brightness, level: fraction, muted: false, output: .speakers, countsAsChange: false, quick: true)
         }
     }

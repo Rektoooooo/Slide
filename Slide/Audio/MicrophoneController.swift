@@ -13,6 +13,8 @@ struct MicState: Equatable, Sendable {
 final class MicrophoneController {
     /// The mute state changed without Slide causing it. A switch to another input device only updates `state`.
     var onExternalChange: ((MicState) -> Void)?
+    /// The default input became another device (no mute change shown; the new device's state).
+    var onDeviceChange: ((MicState?) -> Void)?
 
     private var deviceID = AudioObjectID(kAudioObjectUnknown)
     private var listeners: [(id: AudioObjectID, address: AudioObjectPropertyAddress, block: AudioObjectPropertyListenerBlock)] = []
@@ -82,6 +84,7 @@ final class MicrophoneController {
         detach()
         attach()
         lastState = state
+        onDeviceChange?(lastState)
     }
 
     private func deviceStateChanged() {

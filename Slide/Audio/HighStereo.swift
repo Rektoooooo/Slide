@@ -13,7 +13,7 @@ import IOKit
 ///   mouse is connected (it blocks the mode).
 /// - It releases (writes 0) only when Slide itself engaged it. A mode that was already on is left alone.
 ///
-/// Nothing instantiates this yet. Call `start()` to begin, `stop()` to end (also on app quit), and
+/// `SlideController` owns it. Call `start()` to begin, `stop()` to end (also on app quit), and
 /// `settingsChanged()` after any of the four preferences changes.
 @MainActor @Observable
 final class HighStereo {
@@ -21,6 +21,9 @@ final class HighStereo {
     private(set) var status: QualityStatus = .off
     /// The output's nominal sample rate, read on each property notification. It lags a change by a moment.
     private(set) var outputSampleRate: Double?
+    /// The default output is Bluetooth and exposes the mode (AirPods-like), whatever the setting says. `status` can't
+    /// tell: with the setting off it is `.off` for every output.
+    private(set) var outputSupportsHighStereo = false
 
     @ObservationIgnored private let instantMic = InstantMic()
     @ObservationIgnored private var started = false
@@ -96,6 +99,7 @@ final class HighStereo {
         outputID = AudioObjectID(kAudioObjectUnknown)
         inputID = AudioObjectID(kAudioObjectUnknown)
         outputSampleRate = nil
+        outputSupportsHighStereo = false
         status = .off
     }
 
@@ -229,7 +233,9 @@ final class HighStereo {
         outputID = AudioObjectID(kAudioObjectUnknown)
         inputID = AudioObjectID(kAudioObjectUnknown)
         outputSampleRate = nil
+        outputSupportsHighStereo = false
         guard let device = Self.defaultOutput(), isHighStereoCapable(device) else { return }
+        outputSupportsHighStereo = true
         outputID = device
         inputID = findInput(for: device) ?? AudioObjectID(kAudioObjectUnknown)
 

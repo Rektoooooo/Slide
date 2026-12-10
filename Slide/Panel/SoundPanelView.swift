@@ -9,9 +9,17 @@ struct SoundPanelRoot: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VolumeSection(model: model)
+            SoundSection(model: model)
             PanelDivider()
             OutputSection(model: model)
+            PanelDivider()
+            if model.highStereo.outputSupportsHighStereo {
+                AirPodsSection(model: model, close: close)
+                PanelDivider()
+            }
+            MicrophoneSection(model: model)
+            PanelDivider()
+            QuickActionsSection(model: model)
             PanelDivider()
             PanelFooter(close: close)
         }
@@ -26,7 +34,7 @@ struct SoundPanelRoot: View {
 
 // MARK: - Sound
 
-struct VolumeSection: View {
+struct SoundSection: View {
     let model: SoundPanelModel
 
     var body: some View {
@@ -45,23 +53,36 @@ struct VolumeSection: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            VolumeSlider(level: settable ? level : 0, muted: status.muted, enabled: settable) { model.setVolume($0) }
+            PanelSlider(level: settable ? level : 0,
+                        glyph: PillIcon.symbol(kind: .volume, level: settable ? level : 0, muted: status.muted, output: .speakers),
+                        enabled: settable, label: "Volume",
+                        valueText: status.muted ? "Muted" : "\(Int((level * 100).rounded())) percent") { model.setVolume($0) }
             if !settable {
                 Text("This output's volume is set on the device.")
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
+            }
+            if model.brightnessAvailable {
+                let brightness = status.brightness
+                PanelSlider(level: brightness,
+                            glyph: PillIcon.symbol(kind: .brightness, level: brightness, muted: false, output: .speakers),
+                            enabled: true, label: "Brightness",
+                            valueText: "\(Int((brightness * 100).rounded())) percent") { model.setBrightness($0) }
             }
         }
         .padding(.horizontal, PanelMetrics.inset)
     }
 }
 
-/// Control Center's volume slider: a thick track, a white fill ending in a white knob, the speaker glyph at the start.
+/// Control Center's slider: a thick track, a white fill ending in a white knob, a glyph at the start.
 /// Click or drag anywhere on it; the level follows the pointer at once.
-struct VolumeSlider: View {
+struct PanelSlider: View {
     var level: Double
-    var muted: Bool
+    /// The SF Symbol at the start of the track.
+    var glyph: String
     var enabled: Bool
+    var label: String
+    var valueText: String
     var onChange: (Double) -> Void
 
     private static let height: CGFloat = 24
@@ -81,7 +102,7 @@ struct VolumeSlider: View {
                     .shadow(color: .black.opacity(0.28), radius: 2, y: 0.5)
                     .frame(width: knob, height: knob)
                     .offset(x: travel * level)
-                Image(systemName: PillIcon.symbol(kind: .volume, level: level, muted: muted, output: .speakers))
+                Image(systemName: glyph)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(PanelPalette.sliderGlyph)
                     .frame(width: knob, height: knob)
@@ -95,8 +116,8 @@ struct VolumeSlider: View {
         .opacity(enabled ? 1 : 0.45)
         .allowsHitTesting(enabled)
         .accessibilityElement()
-        .accessibilityLabel("Volume")
-        .accessibilityValue(muted ? "Muted" : "\(Int((level * 100).rounded())) percent")
+        .accessibilityLabel(label)
+        .accessibilityValue(valueText)
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: onChange(Level.step(level, .up, fine: false))
@@ -124,7 +145,8 @@ struct OutputSection: View {
             }
             ForEach(devices.outputs) { device in
                 OutputRow(device: device, selected: device.uid == devices.defaultUID,
-                          battery: device.bluetoothAddress.flatMap { model.batteries[$0] }) {
+                          battery: device.bluetoothAddress.flatMap { model.batteries[$0] },
+                          badge: model.badge(for: device)) {
                     model.select(device)
                 }
             }
@@ -134,25 +156,27 @@ struct OutputSection: View {
     }
 }
 
-struct OutputRow: View {
-    var device: OutputDevice
+/// A device row: round icon, name, an optional line under it, and a checkmark on the selected one.
+struct DeviceRow<Caption: View>: View {
+    var symbol: String
+    var name: String
     var selected: Bool
-    var battery: DeviceBattery?
     var select: () -> Void
+    @ViewBuilder var caption: Caption
 
     var body: some View {
         MenuRow(action: select) {
             HStack(spacing: 10) {
-                Image(systemName: device.symbol)
+                Image(systemName: symbol)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(selected ? Color.white : Color.primary)
                     .frame(width: 26, height: 26)
                     .background(selected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(PanelPalette.hover), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(device.name)
+                    Text(name)
                         .font(.system(size: 13))
                         .lineLimit(1)
-                    OutputCaption(device: device, battery: battery)
+                    caption
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "checkmark")
@@ -167,10 +191,25 @@ struct OutputRow: View {
     }
 }
 
-/// The small line under a device: its batteries (AirPods: buds and case), then its sample rate.
+struct OutputRow: View {
+    var device: OutputDevice
+    var selected: Bool
+    var battery: DeviceBattery?
+    var badge: QualityBadge?
+    var select: () -> Void
+
+    var body: some View {
+        DeviceRow(symbol: device.symbol, name: device.name, selected: selected, select: select) {
+            OutputCaption(device: device, battery: battery, badge: badge)
+        }
+    }
+}
+
+/// The small line under a device: its batteries (AirPods: buds and case), then its sound quality.
 struct OutputCaption: View {
     var device: OutputDevice
     var battery: DeviceBattery?
+    var badge: QualityBadge?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -180,8 +219,9 @@ struct OutputCaption: View {
             if let level = battery?.case, let caseSymbol = device.info.caseSymbol {
                 BatteryLabel(symbol: caseSymbol, percent: level)
             }
-            if let rate = device.sampleRateText {
-                Text(rate)
+            if let badge {
+                Text(badge.text)
+                    .foregroundStyle(badge.kind == .callQuality ? AnyShapeStyle(PanelPalette.orange) : AnyShapeStyle(.secondary))
             }
         }
         .font(.system(size: 11))
@@ -204,6 +244,127 @@ struct BatteryLabel: View {
         .foregroundStyle(percent <= LowBatteryTracker.thresholds.first ?? 20 ? AnyShapeStyle(PanelPalette.red) : AnyShapeStyle(.secondary))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Battery \(percent) percent")
+    }
+}
+
+// MARK: - AirPods
+
+/// High Stereo and the instant microphone, while the output is AirPods-like Bluetooth audio.
+struct AirPodsSection: View {
+    let model: SoundPanelModel
+    var close: () -> Void
+
+    var body: some View {
+        let prefs = model.prefs
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("AirPods")
+            PanelSwitchRow(title: "High-quality mic mode", caption: model.highStereo.status.panelCaption,
+                           isOn: Binding(get: { prefs.highStereo }, set: { model.setHighStereo($0) }))
+            PanelSwitchRow(title: "Instant mic",
+                           caption: "Keeps the AirPods mic ready, so calls start at once. Shows the mic indicator.",
+                           isOn: Binding(get: { prefs.instantMic }, set: { model.setInstantMic($0) }),
+                           enabled: prefs.highStereo)
+            MenuRow(action: {
+                close()
+                PanelLinks.openBluetoothSettings()
+            }) {
+                Text("AirPods Settings…").font(.system(size: 13))
+            }
+        }
+    }
+}
+
+// MARK: - Microphone
+
+struct MicrophoneSection: View {
+    let model: SoundPanelModel
+
+    var body: some View {
+        let devices = model.devices
+        let mic = model.status.mic
+        let canMute = mic.map { $0.strategy != .unsupported } ?? false
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(title: "Microphone") {
+                PanelPillButton(title: mic?.muted == true ? "Unmute" : "Mute", active: mic?.muted == true, enabled: canMute) {
+                    model.toggleMicMute()
+                }
+            }
+            if let mic, mic.strategy == .unsupported {
+                Text("This microphone can't be muted")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, PanelMetrics.inset)
+                    .padding(.bottom, 4)
+            }
+            if devices.inputs.isEmpty {
+                Text("No input devices")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, PanelMetrics.inset)
+            }
+            ForEach(devices.inputs) { input in
+                let selected = input.uid == devices.defaultInputUID
+                DeviceRow(symbol: input.symbol, name: input.name, selected: selected, select: { model.select(input) }) {
+                    EmptyView()
+                }
+                // The meter's task lives and dies with this bar: it opens the device when the bar appears and closes
+                // it when the bar goes (another input, the panel closing).
+                if selected, model.meterInput?.uid == input.uid {
+                    MeterBar(level: model.meterLevel)
+                        .task(id: input.objectID) { await model.runMeter(on: input) }
+                }
+            }
+        }
+    }
+}
+
+/// A thin level bar, lined up with the row's text.
+struct MeterBar: View {
+    var level: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(PanelPalette.track)
+                Capsule()
+                    .fill(PanelPalette.green)
+                    .frame(width: max(3, geometry.size.width * level))
+                    .opacity(level > 0 ? 1 : 0)
+            }
+        }
+        .frame(height: 3)
+        .padding(.leading, PanelMetrics.inset + 36)
+        .padding(.trailing, PanelMetrics.inset)
+        .padding(.top, 1)
+        .padding(.bottom, 5)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Quick actions
+
+struct QuickActionsSection: View {
+    let model: SoundPanelModel
+
+    var body: some View {
+        let prefs = model.prefs
+        HStack(spacing: PanelMetrics.grid) {
+            ModeTile(title: "Mute", symbol: "speaker.slash.fill", selected: model.status.muted) { model.toggleOutputMute() }
+                .disabled(!model.volumeSettable)
+                .opacity(model.volumeSettable ? 1 : 0.45)
+            ModeTile(title: "Caps Lock", symbol: "capslock.fill", selected: prefs.capsLockPill) {
+                model.setCapsLockPill(!prefs.capsLockPill)
+            }
+            if model.hasBattery {
+                ModeTile(title: "Charging", symbol: "bolt.fill", selected: prefs.powerBanner) {
+                    model.setPowerBanner(!prefs.powerBanner)
+                }
+            }
+            ModeTile(title: prefs.paused ? "Paused" : "Pause", symbol: "pause.fill", selected: prefs.paused) {
+                model.setPaused(!prefs.paused)
+            }
+        }
+        .padding(.horizontal, PanelMetrics.inset)
     }
 }
 
@@ -237,7 +398,16 @@ struct PanelFooter: View {
 enum PanelLinks {
     /// System Settings' Sound pane, or System Settings itself if the pane's link doesn't open.
     static func openSoundSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension"), NSWorkspace.shared.open(url) {
+        open(pane: "x-apple.systempreferences:com.apple.Sound-Settings.extension")
+    }
+
+    /// System Settings' Bluetooth pane (where AirPods' own options are), or System Settings itself.
+    static func openBluetoothSettings() {
+        open(pane: "x-apple.systempreferences:com.apple.BluetoothSettings")
+    }
+
+    private static func open(pane link: String) {
+        if let url = URL(string: link), NSWorkspace.shared.open(url) {
             return
         }
         NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/System Settings.app"),

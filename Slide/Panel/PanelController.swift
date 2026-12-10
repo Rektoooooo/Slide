@@ -150,6 +150,7 @@ final class PanelController {
         generation += 1
         let token = generation
         removeMonitors()
+        model.panelDidHide()
         anchor?.highlight(false)
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.1

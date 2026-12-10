@@ -2,11 +2,13 @@ import AudioToolbox
 import CoreAudio
 import Observation
 
-/// The output devices and the default output, kept current by CoreAudio listeners, for the Sound panel.
+/// The output and input devices and their defaults, kept current by CoreAudio listeners, for the Sound panel.
 @MainActor @Observable
 final class AudioDevices {
     private(set) var outputs: [OutputDevice] = []
     private(set) var defaultUID: String?
+    private(set) var inputs: [InputDevice] = []
+    private(set) var defaultInputUID: String?
 
     @ObservationIgnored private var listeners: [AudioObjectPropertyListenerBlock] = []
     @ObservationIgnored private var started = false
@@ -14,12 +16,14 @@ final class AudioDevices {
     private nonisolated static let system = AudioObjectID(kAudioObjectSystemObject)
     private nonisolated static let global = UInt32(kAudioObjectPropertyScopeGlobal)
     private nonisolated static let output = UInt32(kAudioDevicePropertyScopeOutput)
+    private nonisolated static let input = UInt32(kAudioDevicePropertyScopeInput)
 
     /// Installs the listeners once (a second call only refreshes) and reads the current state.
     func start() {
         if !started {
             started = true
-            for selector in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice] {
+            for selector in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice,
+                             kAudioHardwarePropertyDefaultInputDevice] {
                 var address = Self.address(UInt32(selector), scope: Self.global)
                 let block = Self.makeListener { [weak self] in self?.refresh() }
                 AudioObjectAddPropertyListenerBlock(Self.system, &address, DispatchQueue.main, block)
@@ -29,18 +33,31 @@ final class AudioDevices {
         refresh()
     }
 
-    /// Re-reads the list and the default device, and publishes only what changed.
+    /// Re-reads the lists and the default devices, and publishes only what changed.
     func refresh() {
-        let devices = OutputDeviceList.sorted(Self.deviceIDs().compactMap(Self.readOutput))
+        let ids = Self.deviceIDs()
+        let devices = OutputDeviceList.sorted(ids.compactMap(Self.readOutput))
         if devices != outputs { outputs = devices }
         let uid = Self.defaultOutputID(UInt32(kAudioHardwarePropertyDefaultOutputDevice)).flatMap { Self.getString($0, UInt32(kAudioDevicePropertyDeviceUID)) }
         if uid != defaultUID { defaultUID = uid }
+        let microphones = InputDeviceList.sorted(ids.compactMap(Self.readInput))
+        if microphones != inputs { inputs = microphones }
+        let inputUID = Self.defaultOutputID(UInt32(kAudioHardwarePropertyDefaultInputDevice)).flatMap { Self.getString($0, UInt32(kAudioDevicePropertyDeviceUID)) }
+        if inputUID != defaultInputUID { defaultInputUID = inputUID }
     }
 
     /// Makes `device` the default output. False when CoreAudio refused; the listener updates the state on success.
     @discardableResult
     func setDefaultOutput(_ device: OutputDevice) -> Bool {
         var address = Self.address(UInt32(kAudioHardwarePropertyDefaultOutputDevice), scope: Self.global)
+        var id = AudioObjectID(device.objectID)
+        return AudioObjectSetPropertyData(Self.system, &address, 0, nil, UInt32(MemoryLayout<AudioObjectID>.size), &id) == noErr
+    }
+
+    /// Makes `device` the default input. False when CoreAudio refused; the listener updates the state on success.
+    @discardableResult
+    func setDefaultInput(_ device: InputDevice) -> Bool {
+        var address = Self.address(UInt32(kAudioHardwarePropertyDefaultInputDevice), scope: Self.global)
         var id = AudioObjectID(device.objectID)
         return AudioObjectSetPropertyData(Self.system, &address, 0, nil, UInt32(MemoryLayout<AudioObjectID>.size), &id) == noErr
     }
@@ -79,22 +96,32 @@ final class AudioDevices {
 
     /// The device as an output, or nil when it has no output stream, is hidden, can't be the default, or has no UID.
     private nonisolated static func readOutput(_ id: AudioObjectID) -> OutputDevice? {
-        let streams = outputStreams(of: id)
-        guard !streams.isEmpty,
+        let outputStreams = streams(of: id, scope: output)
+        guard !outputStreams.isEmpty,
               getUInt32(id, UInt32(kAudioDevicePropertyIsHidden), scope: global) ?? 0 == 0,
               getUInt32(id, UInt32(kAudioDevicePropertyDeviceCanBeDefaultDevice), scope: output) ?? 1 != 0,
               let uid = getString(id, UInt32(kAudioDevicePropertyDeviceUID)) else { return nil }
         let name = getString(id, UInt32(kAudioObjectPropertyName)) ?? "Output"
         let transport = getUInt32(id, UInt32(kAudioDevicePropertyTransportType), scope: global)
-        let terminalTypes = streams.compactMap { getUInt32($0, UInt32(kAudioStreamPropertyTerminalType), scope: global) }
+        let terminalTypes = outputStreams.compactMap { getUInt32($0, UInt32(kAudioStreamPropertyTerminalType), scope: global) }
         let kind = AudioOutput.classify(transport: transport, dataSource: getUInt32(id, UInt32(kAudioDevicePropertyDataSource), scope: output),
                                         terminalTypes: terminalTypes, modelUID: getString(id, UInt32(kAudioDevicePropertyModelUID)), name: name)
         return OutputDevice(objectID: id, uid: uid, name: name, transport: transport, output: kind,
                             sampleRate: getFloat64(id, UInt32(kAudioDevicePropertyNominalSampleRate)), volumeSettable: volumeSettable(id))
     }
 
-    private nonisolated static func outputStreams(of id: AudioObjectID) -> [AudioObjectID] {
-        var address = address(UInt32(kAudioDevicePropertyStreams))
+    /// The device as an input, filtered like the outputs: it has an input stream, isn't hidden, can be the default.
+    private nonisolated static func readInput(_ id: AudioObjectID) -> InputDevice? {
+        guard !streams(of: id, scope: input).isEmpty,
+              getUInt32(id, UInt32(kAudioDevicePropertyIsHidden), scope: global) ?? 0 == 0,
+              getUInt32(id, UInt32(kAudioDevicePropertyDeviceCanBeDefaultDevice), scope: input) ?? 1 != 0,
+              let uid = getString(id, UInt32(kAudioDevicePropertyDeviceUID)) else { return nil }
+        return InputDevice(objectID: id, uid: uid, name: getString(id, UInt32(kAudioObjectPropertyName)) ?? "Microphone",
+                           transport: getUInt32(id, UInt32(kAudioDevicePropertyTransportType), scope: global))
+    }
+
+    private nonisolated static func streams(of id: AudioObjectID, scope: UInt32) -> [AudioObjectID] {
+        var address = address(UInt32(kAudioDevicePropertyStreams), scope: scope)
         var size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr, size > 0 else { return [] }
         var streams = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
