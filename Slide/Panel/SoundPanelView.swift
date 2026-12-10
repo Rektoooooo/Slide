@@ -149,6 +149,7 @@ struct OutputSection: View {
                           badge: model.badge(for: device)) {
                     model.select(device)
                 }
+                if device.uid == devices.defaultUID { CallQualityRow(model: model, device: device) }
             }
         }
         // Re-read when a Bluetooth output comes or goes; cancelled with the panel's views.
