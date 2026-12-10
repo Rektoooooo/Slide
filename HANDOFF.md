@@ -131,15 +131,29 @@ which crashes at launch on macOS 27.2: it calls a private SwiftUI symbol Apple r
 - **The `AADeviceManager` route is closed** (AudioAccessoryServices, what Control Center uses). `activateWithCompletion:`
   fails: `BTErrorDomain -71168 kMissingEntitlementErr (Missing entitlement 'com.apple.AudioAccessoryServices')`. Its
   `AADeviceConfig` has `listeningMode`, `spatialAudioMode` and `conversationDetectConfig`, but only for entitled processes.
-- **Still to probe** (it needs Bluetooth permission):
-  - `IOBluetooth`'s hidden `IOBluetoothDevice.listeningMode` / `setListeningMode:` / `isTransparencySupported` (the old
-    NoiseBuddy route);
-  - CoreBluetooth's `CBDevice` / `CBDeviceSettings` (`listeningMode`, `spatialAudioMode`, `conversationDetectConfig`, with
-    setters).
+- **The IOBluetooth route is dead.** `IOBluetoothDevice.listeningMode` / `setListeningMode:` respond, but the getter
+  always returns 0, and setting 2 (Noise Cancellation) reports success without the AirPods changing (confirmed by the
+  user's ears). It's the old NoiseBuddy route.
+- **The CoreBluetooth route is closed.** `CBController` / `CBDiscovery` `activateWithCompletion:` fails with
+  `CBErrorDomain -71168` (missing entitlement).
+- **So AirPods modes have no route that works for a Developer ID app.** Listening Mode, Spatial Audio and Conversation
+  Awareness are all locked to Apple's own processes. The only option left is speaking the AirPods' own protocol (AAP)
+  over an L2CAP channel, the way LibrePods does on Linux and Android. That's experimental on macOS: it needs Bluetooth
+  permission, and bluetoothd already talks to the same device.
 - **High Stereo HFP:** BTAudioHALPlugin's property `'btfo'` (global scope) on both AirPods audio devices, input and output.
   - It's readable and settable, and its value is a CFDictionary `{kBluetoothAudioDevicePropertyFormat = 1}`. Read it as
     an `Unmanaged<CFTypeRef>` (8 bytes); a 4-byte read fails with `'!siz'`.
-  - The third-party app Airband holds it at 1 while it runs, so Slide and Airband must not both drive it.
+  - The third-party app Airband holds it at 1 while it runs (and sets 0 when it quits), so Slide and Airband must not
+    both drive it.
+  - **Write it on the output device only.** `{kBluetoothAudioDevicePropertyFormat = 1}` works there; the input device
+    rejects the write but follows.
+  - **Measured with a silent IOProc holding the AirPods mic** (Airband's "instant mic" trick; it needs Microphone
+    permission):
+    - High Stereo on: the output stays at 48 kHz, 2 channels, and the mic runs at 48 kHz.
+    - High Stereo off: the output drops to 24 kHz while the mic is open, and comes back to 48 kHz after.
+  - **It only takes while the output is idle.** Set to 1 while audio plays, it reads 1 at first, then the driver drops
+    it back to 0 within seconds. So engage when `DeviceIsRunningSomewhere` on the output is 0, or pause playback first.
+  - **Treat nominal rates as stale** for a moment after a change; re-read them after the next property notification.
 
 ## Battery time estimates
 - **IOKit's power-source API:** while a charge limit is set, its `Time to Full Charge` stays `-1`, and `pmset` says
