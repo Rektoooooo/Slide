@@ -50,6 +50,8 @@ final class HighStereo {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var confirmTask: Task<Void, Never>?
     @ObservationIgnored private var timerTask: Task<Void, Never>?
+    /// A "Pause briefly" run is in progress.
+    @ObservationIgnored private var pausing = false
 
     static let airbandBundleID = "codes.kaeden.airband"
     private static let confirmDelay: Duration = .milliseconds(1500)
@@ -123,6 +125,31 @@ final class HighStereo {
             settingsChanged()
         }
         observers.append((NotificationCenter.default, token))
+    }
+
+    // MARK: Pause briefly
+
+    /// The user pressed "Pause briefly": pauses playback so the output goes idle, lets the engine engage by itself,
+    /// then resumes (see `PauseBriefly`). Run it from an unstructured task, not one a view cancels: a cancelled sleep
+    /// would skip the wait and the resume press. Nil when there is nothing to do: the status isn't
+    /// `.waitingForPlaybackToStop`, or a run is already going.
+    func pauseBrieflyToSwitch() async -> PauseOutcome? {
+        guard started, !pausing, status == .waitingForPlaybackToStop, outputID != kAudioObjectUnknown else { return nil }
+        pausing = true
+        defer { pausing = false }
+        var machine = PauseBriefly()
+        while true {
+            let running = (getUInt32(outputID, UInt32(kAudioDevicePropertyDeviceIsRunningSomewhere)) ?? 0) != 0
+            switch machine.next(.init(outputRunning: running, modeConfirmed: status == .on && !confirming)) {
+            case .pressPlayPause:
+                MediaPlayback.postPlayPause()
+            case .wait:
+                try? await Task.sleep(for: PauseBriefly.tick)
+            case .pressPlayPauseAndFinish(let outcome):
+                MediaPlayback.postPlayPause()
+                return outcome
+            }
+        }
     }
 
     // MARK: Policy

@@ -1,7 +1,8 @@
 import SwiftUI
 import os
 
-/// Under the current output while it is in call quality and High Stereo isn't on: who holds the AirPods mic, and a
+/// Under the current output while it is in call quality and High Stereo isn't on ("Pause briefly" covers the state
+/// where it is waiting for playback to stop): who holds the AirPods mic, and a
 /// button that moves the default input elsewhere so the headset can return to 48 kHz. Owns its own state; the polling
 /// task lives and dies with the row.
 struct CallQualityRow: View {
@@ -23,7 +24,8 @@ struct CallQualityRow: View {
     private static let log = Logger(subsystem: "dev.sebkucera.Slide", category: "panel")
 
     private var visible: Bool {
-        model.badge(for: device)?.kind == .callQuality && model.highStereo.status != .on
+        model.badge(for: device)?.kind == .callQuality
+            && model.highStereo.status != .on && model.highStereo.status != .waitingForPlaybackToStop
     }
 
     /// The headset's own input, for finding who uses it.
@@ -110,6 +112,62 @@ struct CallQualityRow: View {
             phase = .idle
         } else {
             phase = .stillBusy
+        }
+    }
+}
+
+/// Under the High-quality mic mode switch while the mode waits for playback to stop: the button pauses the player for
+/// a few seconds so the mode can engage, then resumes it. Never automatic.
+struct PauseBrieflyRow: View {
+    let model: SoundPanelModel
+
+    @State private var playing: [MicUser] = []
+    @State private var running = false
+    @State private var failure: PauseOutcome?
+
+    var body: some View {
+        if model.highStereo.status == .waitingForPlaybackToStop {
+            let names = playing.map(\.name)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(PauseBriefly.playingCaption(names: names))
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    PanelPillButton(title: running ? "Switching…" : "Pause briefly", enabled: !running) { start() }
+                    Text("Pauses for a few seconds, switches, then resumes.")
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(2)
+                }
+                if let failure, let message = PauseBriefly.message(for: failure, names: names) {
+                    Text(message).foregroundStyle(PanelPalette.orange)
+                }
+            }
+            .font(.system(size: 11))
+            .padding(.horizontal, PanelMetrics.inset)
+            .padding(.top, 2)
+            .padding(.bottom, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .task { await pollPlayers() }
+        }
+    }
+
+    /// An unstructured task on purpose: closing the panel mid-run must not cancel the wait or skip the resume press.
+    private func start() {
+        running = true
+        failure = nil
+        Task {
+            let outcome = await model.highStereo.pauseBrieflyToSwitch()
+            running = false
+            if outcome != .switched { failure = outcome }
+        }
+    }
+
+    /// About once a second while the row shows.
+    private func pollPlayers() async {
+        while !Task.isCancelled {
+            var read: [MicUser] = []
+            if let output = model.current { read = await MicUsers.read(outputDevice: output.objectID) }
+            if read != playing { playing = read }
+            try? await Task.sleep(for: .seconds(1))
         }
     }
 }

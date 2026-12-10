@@ -9,18 +9,28 @@ struct MicUser: Equatable, Sendable {
     var name: String
 }
 
-/// Which processes hold an input device open, from CoreAudio's process objects (no permission needed). Everything
-/// here only reads; the calls are fast but kept off the main actor.
+/// Which processes hold an input device open, or play to an output, from CoreAudio's process
+/// objects (no permission needed). Everything here only reads; the calls are fast but kept off the main actor.
 enum MicUsers {
     /// The processes running input on `inputDevice`, Slide itself excluded, in pid order.
     @concurrent
     nonisolated static func read(inputDevice: UInt32) async -> [MicUser] {
+        users(device: inputDevice, running: UInt32(kAudioProcessPropertyIsRunningInput), scope: UInt32(kAudioObjectPropertyScopeInput))
+    }
+
+    /// The processes playing to `outputDevice` (the apps behind "something is playing"), Slide excluded, in pid order.
+    @concurrent
+    nonisolated static func read(outputDevice: UInt32) async -> [MicUser] {
+        users(device: outputDevice, running: UInt32(kAudioProcessPropertyIsRunningOutput), scope: UInt32(kAudioObjectPropertyScopeOutput))
+    }
+
+    private nonisolated static func users(device: UInt32, running runningSelector: UInt32, scope: UInt32) -> [MicUser] {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         var users: [MicUser] = []
         for process in processObjects() {
             guard let pid: Int32 = scalar(process, UInt32(kAudioProcessPropertyPID)), pid != ownPID,
-                  let running: UInt32 = scalar(process, UInt32(kAudioProcessPropertyIsRunningInput)), running != 0,
-                  objects(process, UInt32(kAudioProcessPropertyDevices), scope: UInt32(kAudioObjectPropertyScopeInput)).contains(inputDevice)
+                  let running: UInt32 = scalar(process, runningSelector), running != 0,
+                  objects(process, UInt32(kAudioProcessPropertyDevices), scope: scope).contains(device)
             else { continue }
             let bundleID = string(process, UInt32(kAudioProcessPropertyBundleID))
             users.append(MicUser(pid: pid, bundleID: bundleID, name: displayName(pid: pid, bundleID: bundleID)))

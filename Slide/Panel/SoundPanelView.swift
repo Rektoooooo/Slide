@@ -261,6 +261,7 @@ struct AirPodsSection: View {
             SectionTitle("AirPods")
             PanelSwitchRow(title: "High-quality mic mode", caption: model.highStereo.status.panelCaption,
                            isOn: Binding(get: { prefs.highStereo }, set: { model.setHighStereo($0) }))
+            PauseBrieflyRow(model: model)
             PanelSwitchRow(title: "Instant mic",
                            caption: "Keeps the AirPods mic ready, so calls start at once. Shows the mic indicator.",
                            isOn: Binding(get: { prefs.instantMic }, set: { model.setInstantMic($0) }),
